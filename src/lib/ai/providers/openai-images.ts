@@ -38,6 +38,7 @@ export class OpenAIImageProvider implements ImageProvider {
    * pipeline's back (its own second attempt is explicit, counted and within the run's time).
    */
   static fromApiKey(apiKey: string): OpenAIImageProvider {
+    if (process.env.NODE_ENV !== "test") throw new AIError("not_configured", "Proveedor externo desactivado: modo local de Adaptaula.");
     return new OpenAIImageProvider(new OpenAI({ apiKey, maxRetries: 0 }));
   }
 

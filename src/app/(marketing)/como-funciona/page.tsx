@@ -1,36 +1,5 @@
 import type { Metadata } from "next";
 import { LinkButton } from "@/components/ui/button";
 import { Demo } from "@/components/marketing/demo";
-import { StepsList } from "@/components/marketing/steps";
-
-export const metadata: Metadata = {
-  title: "Cómo funciona",
-  description: "Sube una ficha, elige para quién la adaptas, revisa la propuesta y descárgala.",
-};
-
-export default function HowItWorksPage() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-12 px-4 py-14 sm:px-6 sm:py-20">
-      <div className="max-w-2xl space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Cómo funciona Adaptaula</h1>
-        <p className="text-lg text-muted-foreground">
-          Del material que ya tienes a una versión adaptada, sin empezar de cero y sin cambiar tu forma de preparar las clases.
-        </p>
-      </div>
-      <StepsList />
-      <section aria-labelledby="vista-ejemplo" className="space-y-5 border-t border-border pt-10">
-        <div className="max-w-2xl"><h2 id="vista-ejemplo" className="font-display text-3xl">Conoce el documento antes de empezar</h2><p className="mt-2 text-muted-foreground">Explora una ficha sintética. Puedes alternar original, propuesta, comparación y aspecto de revisión.</p></div>
-        <Demo />
-      </section>
-      <div className="max-w-2xl space-y-4 border-t border-border pt-10">
-        <h2 className="text-xl font-semibold">Tú decides siempre</h2>
-        <p className="text-muted-foreground">
-          Adaptaula prepara una propuesta que revisas y puedes editar antes de usarla. Algunas figuras o materiales pueden requerir intervención docente o bloquear la adaptación. La herramienta no diagnostica ni sustituye tu criterio.
-        </p>
-        <LinkButton href="/registro" size="lg">
-          Adaptar mi primera ficha
-        </LinkButton>
-      </div>
-    </div>
-  );
-}
+export const metadata: Metadata = { title: "Cómo funciona", description: "Adaptaciones de acceso mediante reglas locales, sin IA." };
+export default function HowItWorksPage() { return <div className="mx-auto max-w-6xl space-y-10 px-5 py-14 sm:px-8"><section className="max-w-3xl space-y-3"><h1 className="font-display text-4xl font-semibold">Cómo funciona Adaptaula</h1><p className="text-lg text-muted-foreground">Trabaja con el material que ya utilizas. Las reglas modifican la presentación, no interpretan el significado ni cambian automáticamente el objetivo de aprendizaje.</p></section><ol className="grid gap-6 sm:grid-cols-3">{[["Importa", "PDF con texto o TXT; una imagen puede utilizarse como referencia para transcripción."],["Adapta", "Elige letra, interlineado, contraste, número de actividades por página, iconos y espacio de respuesta. Revisa las figuras."],["Comprueba", "Compara con el original. Guarda un proyecto editable y utiliza el diálogo de impresión para obtener un PDF."]].map(([title,description],i)=><li key={title} className="border-t-2 border-primary pt-4"><p className="eyebrow text-primary">0{i+1}</p><h2 className="mt-2 text-xl font-semibold">{title}</h2><p className="mt-2 text-muted-foreground">{description}</p></li>)}</ol><section className="space-y-4"><h2 className="text-xl font-semibold">Conoce la presentación CLARO</h2><p className="text-sm text-muted-foreground">Ejemplo ilustrativo de posibles apoyos; en modo local el docente los selecciona y revisa.</p><Demo /></section><LinkButton href="/adaptar" size="lg">Adaptar mi ficha</LinkButton></div>; }

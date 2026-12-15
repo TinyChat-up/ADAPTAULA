@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
   // (docs/UX.md § Mapa de rutas). Their old addresses still lead somewhere useful. Temporary (307): they may come back.
   async redirects() {
     return [
+      { source: "/app/adaptar", destination: "/adaptar", permanent: false },
       { source: "/app/plantillas", destination: "/app", permanent: false },
       { source: "/app/ayuda", destination: "/como-funciona", permanent: false },
       { source: "/app/clases/:path*", destination: "/app/alumnos", permanent: false },

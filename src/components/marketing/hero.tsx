@@ -13,13 +13,13 @@ export function Hero() {
             Tus materiales de siempre.<br /><span className="text-primary">Adaptados a cada forma de aprender.</span>
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-xl">
-            Sube una ficha, elige los apoyos funcionales y prepara una propuesta. Revísala, ajusta lo necesario y descarga el PDF para tu aula.
+            Importa el texto de una ficha, elige los apoyos de acceso y edita el resultado. Maqueta e imprime con CLARO, sin inteligencia artificial ni cuenta.
           </p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            <LinkButton href="/registro" size="lg">Empezar gratis<ArrowRight aria-hidden className="size-4" /></LinkButton>
+            <LinkButton href="/adaptar" size="lg">Adaptar una ficha<ArrowRight aria-hidden className="size-4" /></LinkButton>
             <Link href="#demostracion" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">Explorar la demostración</Link>
           </div>
-          <p className="mt-3 text-sm text-muted-foreground">Gratis, sin tarjeta. El docente conserva la decisión final.</p>
+          <p className="mt-3 text-sm text-muted-foreground">Sin subir documentos al servidor. El docente conserva la decisión final.</p>
         </div>
         <div className="mt-12 sm:mt-16"><Demo /></div>
       </div>

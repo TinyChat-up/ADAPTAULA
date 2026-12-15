@@ -1,23 +1,5 @@
-import { Faq } from "@/components/marketing/faq";
-import { FinalCta } from "@/components/marketing/final-cta";
 import { Hero } from "@/components/marketing/hero";
-import { HowItWorks, PrivacySection } from "@/components/marketing/info-sections";
-import { PricingSection } from "@/components/marketing/pricing";
-import { maxOffer } from "@/lib/billing/max";
-import { getPublicPlans } from "@/lib/plans/public-plans";
-
-export const dynamic = "force-dynamic";
-
-export default async function LandingPage() {
-  const [plans, offer] = await Promise.all([getPublicPlans(), maxOffer()]);
-  return (
-    <>
-      <Hero />
-      <HowItWorks />
-      <PrivacySection />
-      <PricingSection plans={plans} maxOffer={offer} />
-      <Faq />
-      <FinalCta />
-    </>
-  );
+import { LinkButton } from "@/components/ui/button";
+export default function LandingPage() {
+  return <><Hero /><section className="mx-auto max-w-6xl px-5 py-16 sm:px-8"><div className="max-w-2xl space-y-3"><p className="eyebrow text-primary">Adaptaula · modo local</p><h2 className="font-display text-3xl font-semibold">Una adaptación de acceso, tres pasos.</h2><p className="text-muted-foreground">No necesitas crear una cuenta. Los documentos se procesan en el navegador; tú decides qué apoyos introducir.</p></div><ol className="mt-8 grid gap-6 sm:grid-cols-3">{[["Importa", "Extrae el texto de un PDF seleccionable o pega las consignas. Adjunta figuras manualmente."],["Ajusta", "Selecciona la presentación, los iconos de consigna y el espacio de respuesta. No se reescriben automáticamente las tareas."],["Revisa e imprime", "Compara con el original, revisa los objetivos y guarda el proyecto localmente o imprime el PDF."]].map(([title,copy],i)=><li className="border-t-2 border-primary pt-4" key={title}><span className="eyebrow text-primary">0{i+1}</span><h3 className="mt-2 text-lg font-semibold">{title}</h3><p className="mt-2 text-sm text-muted-foreground">{copy}</p></li>)}</ol><LinkButton href="/adaptar" size="lg" className="mt-8">Abrir el editor</LinkButton></section></>;
 }

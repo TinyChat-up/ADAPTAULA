@@ -1,23 +1,4 @@
 import type { Metadata } from "next";
-import { PricingGrid } from "@/components/marketing/pricing";
-import { maxOffer } from "@/lib/billing/max";
-import { getPublicPlans } from "@/lib/plans/public-plans";
-
-export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Precios", description: "Planes de Adaptaula. Empieza gratis." };
-
-export default async function PricingPage() {
-  const [plans, offer] = await Promise.all([getPublicPlans(), maxOffer()]);
-  return (
-    <div className="mx-auto max-w-6xl space-y-10 px-4 py-14 sm:px-6 sm:py-20">
-      <div className="max-w-2xl space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Precios</h1>
-        <p className="text-lg text-muted-foreground">
-          Una misma herramienta para adaptar, revisar y descargar tus fichas. Empieza con Free.{" "}
-          {offer === "unavailable" ? "Pro y Max todavía no están disponibles para contratar." : "Max ya se puede contratar; Pro, todavía no."}
-        </p>
-      </div>
-      <PricingGrid plans={plans} maxOffer={offer} />
-    </div>
-  );
-}
+import { LinkButton } from "@/components/ui/button";
+export const metadata: Metadata = { title: "Precios", description: "Adaptaula en modo local." };
+export default function PricingPage() { return <section className="mx-auto max-w-4xl space-y-5 px-5 py-16 sm:px-8"><p className="eyebrow text-primary">Modo local · beta</p><h1 className="font-display text-4xl font-semibold">Adapta tus fichas sin IA</h1><p className="max-w-2xl text-muted-foreground">El editor local está disponible sin cuenta durante esta fase de prueba. No se realizan llamadas a servicios de inteligencia artificial ni se ofrecen nuevos planes de pago en esta versión.</p><div className="max-w-xl rounded-card border border-border bg-surface p-6 space-y-3"><h2 className="text-xl font-semibold">Editor de acceso</h2><p>Importación de texto, perfiles de presentación, edición, iconos, pautas, cuadrícula, proyectos locales e impresión.</p><LinkButton href="/adaptar">Probar ahora</LinkButton></div><p className="text-sm text-muted-foreground">Las cuentas y materiales históricos siguen en el área privada. No se han modificado sus datos ni suscripciones.</p></section>; }

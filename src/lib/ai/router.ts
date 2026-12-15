@@ -21,6 +21,7 @@ export interface ProviderDeps {
  * OpenAI is a reserved slot: it is wired when the comparison in the adaptation phase needs it.
  */
 export function createProvider(selection: ModelSelection, deps: ProviderDeps): AIProvider {
+  if (selection.provider !== "mock" && process.env.NODE_ENV !== "test") throw new AIError("not_configured", "Adaptaula está en modo local: los proveedores externos están desactivados.");
   switch (selection.provider) {
     case "anthropic":
       if (!deps.anthropicApiKey) throw new AIError("not_configured", "ANTHROPIC_API_KEY is not set");
@@ -35,6 +36,7 @@ export function createProvider(selection: ModelSelection, deps: ProviderDeps): A
 
 /** alias (IMAGE_FAST / IMAGE_QUALITY) → selection → image provider. Only OpenAI has image models wired; the mock draws locally. */
 export function createImageProvider(selection: ModelSelection, deps: ProviderDeps): ImageProvider {
+  if (selection.provider !== "mock" && process.env.NODE_ENV !== "test") throw new AIError("not_configured", "Adaptaula está en modo local: los proveedores externos están desactivados.");
   if (selection.alias !== "IMAGE_FAST" && selection.alias !== "IMAGE_QUALITY") throw new AIError("not_configured", "not an image alias");
   switch (selection.provider) {
     case "openai":

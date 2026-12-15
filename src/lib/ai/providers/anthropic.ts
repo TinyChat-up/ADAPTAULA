@@ -114,6 +114,7 @@ export class AnthropicProvider implements AIProvider {
   ) {}
 
   static fromApiKey(apiKey: string, meter?: SpendMeter): AnthropicProvider {
+    if (process.env.NODE_ENV !== "test") throw new AIError("not_configured", "Proveedor externo desactivado: modo local de Adaptaula.");
     // Metered: no SDK retries (each retry would be an unadmitted request); the jobs' own retries go through the meter again.
     if (meter) return new AnthropicProvider(new Anthropic({ apiKey, maxRetries: 0 }), { meter });
     return new AnthropicProvider(new Anthropic({ apiKey, maxRetries: ANALYSIS_RETRY.sdkRetriesPerCall }));
