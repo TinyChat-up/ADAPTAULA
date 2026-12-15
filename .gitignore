@@ -92,3 +92,6 @@ next-env.d.ts
 AGENTE_PEDAGOGICO_*
 adaptaula-lab*/
 registro_gasto/
+
+# Recursos de PDF.js copiados desde la dependencia fijada durante el build.
+/public/local-pdf/

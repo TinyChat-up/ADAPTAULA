@@ -57,7 +57,7 @@ export type RenderNode = { key: string } & (
    * original figures it asks about, right after its prompt. Both are resolved from the document's references, so a figure can never
    * be printed away from its instruction: enunciado → figura → apoyos → espacio de respuesta.
    */
-  | { kind: "activity"; label?: string; prompt: Run[][]; steps: string[]; requirements: string[]; response: RenderResponse; keepTogether: boolean; isolate: boolean; supports: RenderNode[]; leads: RenderNode[]; figures: RenderNode[]; checks?: RenderNode[]; keepUnitTogether?: boolean }
+  | { kind: "activity"; label?: string; prompt: Run[][]; steps: string[]; requirements: string[]; response: RenderResponse; keepTogether: boolean; isolate: boolean; supports: RenderNode[]; leads: RenderNode[]; figures: RenderNode[]; checks?: RenderNode[]; keepUnitTogether?: boolean; localCue?: "none" | "read" | "write" | "circle" | "match" | "math" | "draw"; localPauta?: true }
   | { kind: "list"; ordered: boolean; items: Run[][] }
   | { kind: "table"; caption?: string; unit?: string; headers: string[]; rows: string[][] }
   | { kind: "chart"; title?: string; chartType: "bar" | "line" | "pie" | "other"; categories: string[]; series: Array<{ label: string | null; values: number[] }>; unit?: string; xLabel?: string; yLabel?: string }

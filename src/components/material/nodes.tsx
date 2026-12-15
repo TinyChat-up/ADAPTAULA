@@ -4,6 +4,7 @@ import { Chart } from "./chart";
 import { Figure } from "./figure";
 import { Paragraphs, Runs } from "./inline";
 import { Response } from "./responses";
+import { LocalInstructionCue } from "./local-instruction-cue";
 
 type Of<K extends RenderNode["kind"]> = Extract<RenderNode, { kind: K }>;
 interface Props<K extends RenderNode["kind"]> {
@@ -43,7 +44,7 @@ function Activity({ node, mode, design, selection }: Props<"activity">) {
           ))}
         </div>
       ) : null}
-      <section className="ms-activity" data-keep={node.keepTogether || undefined} data-isolate={node.isolate || undefined} data-numbered={node.label ? true : undefined} data-table-answer={node.response.kind === "table_cells" && node.response.inTable ? true : undefined}
+      <section className="ms-activity" data-local-pauta={node.localPauta || undefined} data-keep={node.keepTogether || undefined} data-isolate={node.isolate || undefined} data-numbered={node.label ? true : undefined} data-table-answer={node.response.kind === "table_cells" && node.response.inTable ? true : undefined}
         role={target ? "button" : undefined} tabIndex={target ? 0 : undefined}
         aria-label={target ? `Seleccionar ${target.label.toLocaleLowerCase("es")}` : undefined}
         aria-pressed={target ? selection?.selected === target.id : undefined}
@@ -53,6 +54,7 @@ function Activity({ node, mode, design, selection }: Props<"activity">) {
         <div className="ms-activity-head">
           {node.label ? <span className="ms-num" data-numeric={/^\d{1,2}$/.test(node.label) || undefined}>{guideLabel(node.label, design)}</span> : null}
           <div className="ms-prompt">
+            {node.localCue && node.localCue !== "none" ? <LocalInstructionCue cue={node.localCue} /> : null}
             <Paragraphs paragraphs={node.prompt} />
             {node.steps.length > 0 ? (
               <ol className="ms-steps">

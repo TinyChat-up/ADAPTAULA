@@ -1,0 +1,8 @@
+.local-step{display:grid;place-items:center;min-width:2.5rem;height:2.5rem;border-radius:.65rem;background:var(--color-primary-soft);color:var(--color-primary);font-weight:700;font-size:.85rem}
+.local-print-only{display:none}
+.local-studio .ms-local-cue{display:flex;align-items:center;gap:.45em;width:max-content;max-width:100%;margin-bottom:.4em;font-size:.78em;font-weight:600;color:var(--ms-ink);border:1px solid var(--ms-write);padding:.2em .5em;border-radius:.3em}
+.local-studio .ms-local-cue svg{width:1.55em;height:1.55em;flex:none}
+.local-studio .ms-activity[data-local-pauta] .ms-answer>.ms-lines>div{position:relative;border-bottom:1px solid var(--ms-write);break-inside:avoid}
+.local-studio .ms-activity[data-local-pauta] .ms-answer>.ms-lines>div::before,.local-studio .ms-activity[data-local-pauta] .ms-answer>.ms-lines>div::after{content:"";position:absolute;left:0;right:0;border-top:1px solid var(--ms-write);top:22%}
+.local-studio .ms-activity[data-local-pauta] .ms-answer>.ms-lines>div::after{border-top-style:dashed;top:56%}
+@media print{body:has(.local-studio)>a,.local-chrome{display:none!important}.local-print-only{display:block!important}.local-studio{margin:0!important;padding:0!important;max-width:none!important}.local-print-only .ms-sheet{display:block!important}}
