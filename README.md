@@ -1,1 +1,3 @@
-# ADAPTAULA
+# Adaptaula Lite
+
+Beta independiente del producto original. Esta rama es un proyecto autónomo de frontend; **no fusionar con main**. Sin IA, Supabase, Stripe, funciones de servidor ni cuentas. No incorpora código ni datos de alumnos de la plataforma anterior. Incluye importación de texto de PDF (PDF.js servido desde el mismo origen), TXT e imágenes como referencia manual, edición y maquetación determinista, apoyos de consigna, espacios de respuesta, exportación JSON y diálogo de impresión A4. No realiza OCR, adaptación curricular, revisión semántica ni recuperación automática de diagramas. El profesor debe comparar el resultado con la fuente. `npm install --ignore-scripts --no-audit --no-fund && npm run build`. Salida `dist/`. No guardar expedientes o datos identificativos en el repositorio. Beta de uso y evaluación, no comercialización activada.

@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {normalize,parseSource,detectAction,safeDraft} from './engine.mjs';
+test('conserva el texto y las opciones de respuesta',()=>{const t='Lee el texto.\n\n1. ¿Dónde vive?\na) En el bosque\nb) En el mar\n\n2. Escribe una frase.';const b=parseSource(t);assert.equal(b.length,3);assert.equal(b[0].kind,'context');assert.equal(b[1].text.includes('b) En el mar'),true);assert.equal(b.map(x=>x.text).join(' ').replace(/\s+/g,' '),t.replace(/\s+/g,' '));});
+test('no separa listas de opciones como actividades',()=>assert.equal(parseSource('Rodea la correcta.\na) Perro\nb) Gato').length,1));
+test('mantiene párrafos sin numeración',()=>assert.equal(parseSource('Lee esta frase.\n\nEscribe una oración.').length,2));
+test('consigna explícita y sin inferencia',()=>{assert.equal(detectAction('2. Une con flechas.'),'match');assert.equal(detectAction('¿Qué sucede cuando llueve?'),'none');});
+test('maneja documento vacío',()=>assert.deepEqual(parseSource('   \r\n'),[]));
+test('limita opciones de proyectos importados y descarta SVG',()=>{const d=safeDraft({version:1,settings:{font:999,layout:'unknown'},blocks:[{text:'<script>alert(1)</script>',kind:'unknown',rows:999,image:'data:image/svg+xml;base64,abc'}]});assert.equal(d.settings.font,24);assert.equal(d.blocks[0].image,'');assert.equal(d.blocks[0].rows,8);assert.equal(d.blocks[0].text,'<script>alert(1)</script>');});
+test('rechaza archivos incorrectos',()=>assert.throws(()=>safeDraft({version:9,blocks:[]})));
+test('normaliza saltos sin cambiar el contenido',()=>assert.equal(normalize('  Hola\r\n mundo \t\r\n'),'Hola\n mundo'));
