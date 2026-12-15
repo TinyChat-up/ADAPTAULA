@@ -4,6 +4,7 @@ import { Logo } from "@/components/ui/logo";
 import { MobileNav, type NavItem } from "./mobile-nav";
 
 const NAV: NavItem[] = [
+  { href: "/adaptar", label: "Adaptar ficha" },
   { href: "/como-funciona", label: "Cómo funciona" },
   { href: "/precios", label: "Precios" },
   { href: "/privacidad", label: "Privacidad" },
@@ -31,8 +32,8 @@ export function MarketingHeader({ signedIn = false }: { signedIn?: boolean }) {
               <LinkButton href="/login" variant="ghost" size="sm">
                 Entrar
               </LinkButton>
-              <LinkButton href="/registro" variant="secondary" size="sm">
-                Empezar gratis
+              <LinkButton href="/adaptar" variant="secondary" size="sm">
+                Adaptar ficha
               </LinkButton>
             </>
           )}

@@ -9,5 +9,5 @@ export async function proxy(request: NextRequest) {
 // private Max pilot read it (they never redirect). The user-facing APIs are included for the same reason; they answer
 // 401 themselves instead of redirecting.
 export const config = {
-  matcher: ["/", "/precios", "/como-funciona", "/privacidad", "/terminos", "/cookies", "/app/:path*", "/admin/:path*", "/api/uploads/:path*", "/api/materials/:path*", "/login", "/registro", "/forgot-password", "/reset-password"],
+  matcher: ["/privacidad", "/terminos", "/cookies", "/app/:path*", "/admin/:path*", "/api/uploads/:path*", "/api/materials/:path*", "/login", "/registro", "/forgot-password", "/reset-password"],
 };

@@ -57,10 +57,10 @@ export function MobileNav({ items, signedIn = false }: { items: NavItem[]; signe
                 </li>
                 <li className="pt-2">
                   <Link
-                    href="/registro"
+                    href="/adaptar"
                     className="flex min-h-11 items-center justify-center rounded-control bg-primary px-4 font-medium text-primary-foreground"
                   >
-                    Empezar gratis
+                    Adaptar ficha
                   </Link>
                 </li>
               </>

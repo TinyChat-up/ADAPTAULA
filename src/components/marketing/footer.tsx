@@ -5,6 +5,7 @@ const COLUMNS = [
   {
     title: "Producto",
     links: [
+      { href: "/adaptar", label: "Adaptar ficha" },
       { href: "/como-funciona", label: "Cómo funciona" },
       { href: "/precios", label: "Precios" },
     ],
