@@ -60,7 +60,7 @@ struct OptionsView: View {
                 Text("¿De qué curso es la ficha?").font(.title3.bold()).accessibilityAddTraits(.isHeader)
                 courses("Primaria", Array(0..<6))
                 courses("ESO", Array(6..<10))
-                if app.hasAI {
+                if app.hasAI, app.course > 0 {
                     Text("¿A qué nivel la quieres?").font(.title3.bold()).padding(.top, 12).accessibilityAddTraits(.isHeader)
                     Picker("Nivel del contenido", selection: $app.drop) {
                         Text("El mismo").tag(0)
@@ -73,22 +73,15 @@ struct OptionsView: View {
                         Text("Contenidos de \(Course.all[Course.lowered(app.course, by: app.drop)]). Hazlo solo si lo marca su ACI.")
                             .font(.subheadline).foregroundStyle(Color.soft)
                     }
-                } else {
+                } else if !app.hasAI {
                     BasicModeNote().padding(.top, 8)
                 }
                 Text("¿Qué necesita?").font(.title3.bold()).padding(.top, 12).accessibilityAddTraits(.isHeader)
-                Text("Puedes elegir más de uno. No sale impreso en la ficha.").font(.subheadline).foregroundStyle(Color.soft)
+                Text("Elige uno o varios. No sale impreso en la ficha.").font(.subheadline).foregroundStyle(Color.soft)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .top)], spacing: 10) {
                     ForEach(Support.allCases) { support in card(support) }
+                    pictograms
                 }
-                Toggle(isOn: $app.pictograms) {
-                    Text("Con pictogramas").font(.headline)
-                    Text("Dibujos para las instrucciones y las palabras conocidas.").font(.subheadline).foregroundStyle(Color.soft)
-                }
-                .tint(Color(hex: 0x6433E8))
-                .padding(16)
-                .background(.white, in: .rect(cornerRadius: 16))
-                .accessibilityIdentifier("pictograms")
             }
             .padding(20)
             .foregroundStyle(Color.ink)
@@ -123,6 +116,21 @@ struct OptionsView: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
+    }
+
+    private var pictograms: some View {
+        @Bindable var app = app
+        return VStack(alignment: .leading) {
+            Text("Pictogramas").font(.headline).accessibilityHidden(true)
+            Spacer(minLength: 4)
+            Toggle(isOn: $app.pictograms) { Text(app.pictograms ? "Sí" : "No").font(.footnote) }
+                .tint(Color(hex: 0x6433E8))
+                .accessibilityLabel("Pictogramas")
+                .accessibilityIdentifier("pictograms")
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+        .background(.white, in: .rect(cornerRadius: 16))
     }
 
     private func card(_ support: Support) -> some View {
