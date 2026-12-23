@@ -2,7 +2,7 @@ import Foundation
 
 /// Apoyos genéricos. Son un punto de partida: el docente puede combinarlos y nunca se imprimen en la ficha.
 enum Support: String, Codable, CaseIterable, Identifiable, Sendable {
-    case dyslexia, adhd, autism, easyRead
+    case dyslexia, adhd, autism, easyRead, language
 
     var id: String { rawValue }
 
@@ -12,6 +12,7 @@ enum Support: String, Codable, CaseIterable, Identifiable, Sendable {
         case .adhd: "TDAH"
         case .autism: "TEA"
         case .easyRead: "Discapacidad intelectual"
+        case .language: "TEL"
         }
     }
 
@@ -21,8 +22,12 @@ enum Support: String, Codable, CaseIterable, Identifiable, Sendable {
         case .adhd: "Pasos cortos con casilla de hecho"
         case .autism: "Orden claro y lenguaje literal"
         case .easyRead: "Lectura fácil con un ejemplo"
+        case .language: "Frases sencillas y palabras explicadas"
         }
     }
+
+    /// Apoyos en los que los pictogramas vienen puestos. El docente los puede quitar.
+    var startsWithPictograms: Bool { self == .autism || self == .easyRead }
 
     /// Regla que recibe el modelo. Describe la necesidad, no el diagnóstico.
     var rule: String {
@@ -31,6 +36,7 @@ enum Support: String, Codable, CaseIterable, Identifiable, Sendable {
         case .adhd: "Usa frases cortas y directas. Quita los datos que no hacen falta para la tarea."
         case .autism: "Usa lenguaje literal. No uses ironía, metáforas ni dobles sentidos."
         case .easyRead: "Escribe en lectura fácil: sujeto, verbo y complemento, y palabras muy conocidas."
+        case .language: "Usa frases cortas en este orden: sujeto, verbo y complemento. Repite el nombre en lugar de usar pronombres. Evita la voz pasiva y las negaciones."
         }
     }
 }
@@ -62,10 +68,37 @@ struct Block: Identifiable, Codable, Equatable, Sendable {
     /// Nombres en `PictogramLibrary`.
     var pictograms: [String] = []
 
+    /// Qué hay que hacer en esta actividad. Si el enunciado no lo dice, se sabe por el tipo de respuesta.
+    var actions: [String] {
+        guard kind == .question else { return [] }
+        let named = PictogramLibrary.matches(in: text).filter(PictogramLibrary.actions.contains)
+        if !named.isEmpty { return named }
+        if !options.isEmpty { return ["marcar"] }
+        if text.contains("__") { return ["completar"] }
+        return answerLines > 0 ? ["escribir"] : []
+    }
+
+    var suggestedPictograms: [String] {
+        let words = PictogramLibrary.matches(in: text).filter { !actions.contains($0) }
+        return Array((actions + words).prefix(PictogramLibrary.perBlock))
+    }
+
+    /// Hace un cambio y ajusta los pictogramas que ya tuviera, también los de instrucciones.
+    mutating func update(_ change: (inout Block) -> Void) {
+        let before = self
+        change(&self)
+        pictograms = before.pictograms
+        guard !pictograms.isEmpty else { return }
+        pictograms = PictogramLibrary.updated(pictograms, from: before.text, to: text)
+        let old = before.actions, new = actions
+        guard old != new else { return }
+        pictograms.removeAll { old.contains($0) || new.contains($0) }
+        pictograms = Array((new + pictograms).prefix(PictogramLibrary.perBlock))
+    }
+
     /// Cambia el texto y ajusta los pictogramas que ya tuviera.
     mutating func setText(_ new: String) {
-        pictograms = PictogramLibrary.updated(pictograms, from: text, to: new)
-        text = new
+        update { $0.text = new }
     }
 }
 
@@ -83,7 +116,7 @@ struct SheetLayout: Codable, Equatable, Sendable {
             layout.tracking = 0.6
             layout.lineSpacing = 9
         }
-        if supports.contains(.easyRead) {
+        if supports.contains(.easyRead) || supports.contains(.language) {
             layout.fontSize = max(layout.fontSize, 15)
             layout.lineSpacing = max(layout.lineSpacing, 7)
         }
@@ -109,13 +142,22 @@ struct Worksheet: Identifiable, Codable, Equatable, Sendable {
     var pages: [Data] = []
     var attachOriginal = false
     var changes: [String] = []
+    /// Avisos de lo que el docente tiene que mirar.
+    var notes: [String]?
 
     var hasUnreadBlocks: Bool { blocks.contains(where: \.needsReview) }
     var hasPictograms: Bool { blocks.contains { !$0.pictograms.isEmpty } }
 
+    /// Los pasos de la ficha en orden, para anticipar lo que viene.
+    var agenda: [String] {
+        var steps = blocks.contains { $0.kind == .text } ? ["leer"] : []
+        for action in blocks.flatMap(\.actions) where !steps.contains(action) { steps.append(action) }
+        return Array(steps.prefix(PictogramLibrary.perBlock - 1)) + ["terminado"]
+    }
+
     mutating func addPictograms(only ids: Set<UUID>? = nil) {
         for index in blocks.indices where blocks[index].pictograms.isEmpty && ids?.contains(blocks[index].id) != false {
-            blocks[index].pictograms = PictogramLibrary.suggestions(for: blocks[index].text)
+            blocks[index].pictograms = blocks[index].kind == .plan ? agenda : blocks[index].suggestedPictograms
         }
     }
 }

@@ -72,6 +72,7 @@ struct ResultView: View {
     private func details(_ sheet: Worksheet) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Qué ha cambiado").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            ForEach(sheet.notes ?? [], id: \.self) { Label($0, systemImage: "exclamationmark.triangle").font(.subheadline.weight(.semibold)) }
             ForEach(sheet.changes, id: \.self) { Label($0, systemImage: "checkmark").font(.subheadline) }
             if !sheet.pages.isEmpty {
                 Toggle(isOn: Binding(get: { sheet.attachOriginal }, set: { app.setAttachOriginal($0) })) {
@@ -145,7 +146,7 @@ private struct AssistantBar: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     if let block {
-                        ForEach(BlockCommand.available(for: block.kind).filter { app.hasAI || !$0.needsAI }) { command in
+                        ForEach(BlockCommand.available(for: block).filter { app.hasAI || !$0.needsAI }) { command in
                             Button(command.name) { app.ask(command, on: block.id) }
                         }
                         Button("Pictogramas", systemImage: "photo") { pick(block) }

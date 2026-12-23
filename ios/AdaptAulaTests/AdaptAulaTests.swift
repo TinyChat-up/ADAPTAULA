@@ -127,7 +127,9 @@ final class EngineTests: XCTestCase {
     }
 
     func testSecondaryKeepsAdultTone() {
-        XCTAssertTrue(AdaptationEngine.rules(supports: [], course: 7, drop: 3).contains { $0.contains("adolescente") })
+        let reader = AdaptationEngine.reader(supports: [], course: 7, drop: 3, text: "")
+        XCTAssertTrue(reader.rules.contains { $0.contains("adolescente") })
+        XCTAssertEqual(reader.level, "5.º de Primaria")
     }
 }
 
@@ -167,10 +169,131 @@ final class PictogramTests: XCTestCase {
         XCTAssertEqual(removed.result, sheet)
     }
 
+    func testInstructionsGoFirst() {
+        var block = Block(kind: .question, text: "Con el agua y el sol, rodea la planta.", answerLines: 0)
+        XCTAssertEqual(block.suggestedPictograms.first, "rodear")
+        block = Block(kind: .question, text: "¿Qué beben los perros?", options: ["Agua", "Pan"])
+        XCTAssertEqual(block.actions, ["marcar"], "Si no lo dice el enunciado, se sabe por el tipo de respuesta")
+        XCTAssertEqual(Block(kind: .question, text: "¿Qué beben los perros?", answerLines: 2).actions, ["escribir"])
+        XCTAssertEqual(Block(kind: .text, text: "Lee y escribe.").actions, [])
+    }
+
+    func testInstructionPictogramFollowsTheFormat() async throws {
+        let engine = AdaptationEngine(model: ScriptedTextModel())
+        let sheet = try await engine.adapt(Sample.text, supports: [], course: 4, drop: 0, pictograms: true)
+        let id = sheet.blocks[2].id
+        XCTAssertEqual(sheet.blocks[2].pictograms.first, "escribir")
+        let choice = try await engine.propose(.choice, on: id, in: sheet).result
+        XCTAssertEqual(choice.blocks[2].pictograms.first, "marcar")
+        let gap = try await engine.propose(.gap, on: id, in: sheet).result
+        XCTAssertEqual(gap.blocks[2].pictograms.first, "completar")
+    }
+
+    func testAgendaShowsTheStepsInOrder() async throws {
+        let sheet = try await AdaptationEngine(model: nil).adapt(Sample.text, supports: [.autism], course: 4, drop: 0, pictograms: true)
+        XCTAssertEqual(sheet.blocks[0].kind, .plan)
+        XCTAssertEqual(sheet.blocks[0].pictograms, ["leer", "contestar", "escribir", "pensar", "terminado"])
+    }
+
+    @MainActor
+    func testPictogramsStartOnOnlyWhereTheyHelpByDefault() {
+        let app = AppModel(store: SheetStore(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))) { nil }
+        app.supports = [.adhd]
+        XCTAssertFalse(app.pictograms)
+        app.supports.insert(.autism)
+        XCTAssertTrue(app.pictograms)
+        app.pictograms = false
+        app.supports.insert(.easyRead)
+        XCTAssertFalse(app.pictograms, "Si el docente los quita, no vuelven solos")
+    }
+
     func testUnderstandsPictogramRequests() {
         XCTAssertEqual(SheetCommand.match("ponle pictogramas"), .pictograms)
         XCTAssertEqual(SheetCommand.match("Quita los pictogramas"), .noPictograms)
         XCTAssertNil(SheetCommand.match("cambia los pictogramas"))
+    }
+}
+
+final class CurriculumTests: XCTestCase {
+    private let farm = "Problemas\n\n1. En una granja hay 24 gallinas y el triple de conejos. Se venden 15 conejos. ¿Cuántos animales quedan?\n2. Una casa cuesta 12.500 euros y otra 3,5 veces más. Calcula el precio."
+
+    func testRecognisesTheArea() {
+        XCTAssertEqual(Curriculum.area(of: farm), .maths)
+        XCTAssertEqual(Curriculum.area(of: Sample.text), .environment)
+        XCTAssertEqual(Curriculum.area(of: "Rodea los sustantivos y subraya los verbos de cada oración."), .language)
+        XCTAssertNil(Curriculum.area(of: "Lee el cuento."))
+    }
+
+    func testContentsGoByCycle() {
+        XCTAssertEqual(Curriculum.contents(of: .maths, course: 2), Curriculum.contents(of: .maths, course: 3))
+        XCTAssertNotEqual(Curriculum.contents(of: .maths, course: 1), Curriculum.contents(of: .maths, course: 2))
+        XCTAssertNil(Curriculum.contents(of: .maths, course: 6))
+    }
+
+    func testFindsMathsBeyondTheCourse() {
+        XCTAssertEqual(Curriculum.beyond("Hay el triple de conejos.", course: 1), ["multiplicar o dividir"])
+        XCTAssertEqual(Curriculum.beyond("Hay el triple de conejos.", course: 2), [])
+        XCTAssertEqual(Curriculum.beyond("Cuesta 12.500 euros y pesa 3,5 kilos.", course: 3), ["números mayores que 9999", "decimales"])
+        XCTAssertEqual(Curriculum.beyond("Sale a las 9:35.", course: 0), ["horas con minutos"])
+        XCTAssertEqual(Curriculum.beyond("Sale a las 9:30 y hay 24 niños.", course: 0), [])
+        XCTAssertEqual(Curriculum.beyond("El 25 % de 80.000", course: 5), [])
+    }
+
+    func testLoweringTellsTheModelTheContentsAndWarnsTheTeacher() async throws {
+        let reader = AdaptationEngine.reader(supports: [], course: 5, drop: 2, text: farm)
+        XCTAssertEqual(reader.level, "4.º de Primaria")
+        XCTAssertEqual(reader.contents, Curriculum.contents(of: .maths, course: 3))
+        XCTAssertNil(AdaptationEngine.reader(supports: [], course: 5, drop: 0, text: farm).level)
+        let sheet = try await AdaptationEngine(model: ScriptedTextModel()).adapt(farm, supports: [], course: 5, drop: 2)
+        XCTAssertEqual(sheet.notes, ["La actividad 2 tiene números mayores que 9999 y decimales. No es de 4.º de Primaria."])
+    }
+
+    func testLoweringNeverLosesADate() async throws {
+        let text = "Roma\n\nEl Imperio romano cayó en el año 476.\n\n1. ¿Cuándo cayó?"
+        let sheet = try await AdaptationEngine(model: ForgetfulModel()).adapt(text, supports: [], course: 6, drop: 2)
+        XCTAssertEqual(sheet.blocks[0].text, "El Imperio romano acabó en el año 476.")
+    }
+}
+
+final class PromptTests: XCTestCase {
+    private func model(_ answer: String) -> PromptedTextModel { PromptedTextModel(generator: FixedGenerator(text: answer)) }
+
+    func testCleansWhatTheModelAdds() {
+        XCTAssertEqual(PromptedTextModel.clean("**NUEVO:** El agua hierve a \\_\\_\\_ grados.\n\n- Otra frase."), ["El agua hierve a ___ grados.", "Otra frase."])
+    }
+
+    func testChoiceNeedsThreeDifferentOptions() async throws {
+        let good = try await model("¿Qué beben?\na) Agua.\nb) Leche.\nc) Zumo.").question("Di qué beben.", format: .choice, context: "", for: Reader())
+        XCTAssertEqual(Set(good.options), ["Agua.", "Leche.", "Zumo."])
+        for bad in ["¿Qué beben?\nAgua.\nLeche.", "¿Qué beben?\nAgua.\nAgua.\nLeche.", "Lo siento, no puedo."] {
+            do {
+                _ = try await model(bad).question("Di qué beben.", format: .choice, context: "", for: Reader())
+                XCTFail(bad)
+            } catch AdaptError.emptyAnswer {}
+        }
+    }
+
+    func testGlossaryKeepsOnlyWordsOfTheTextThatAreExplained() async throws {
+        let terms = try await model("raíces: parte que está bajo tierra.\nvolcán: montaña.\nhojas: son las hojas.").glossary(for: "Las raíces y las hojas")
+        XCTAssertEqual(terms, ["Raíces: parte que está bajo tierra."])
+    }
+
+    func testTaskMustStayTheSame() {
+        XCTAssertTrue(SheetGuard.keepsTask(from: "Une con flechas cada animal con su grupo.", to: "Conecta cada animal con su grupo."))
+        XCTAssertFalse(SheetGuard.keepsTask(from: "Rodea los nombres propios.", to: "Identifica los nombres propios."))
+        XCTAssertFalse(SheetGuard.keepsTask(from: "Hierve a ___ grados.", to: "¿Cuándo hierve?"))
+        XCTAssertFalse(SheetGuard.keepsTask(from: "Explica qué es.", to: String(repeating: "Es un proceso. ", count: 8)))
+    }
+
+    func testExampleNeverUsesThePupilsActivity() {
+        XCTAssertTrue(SolvedExample.text(for: [Block(kind: .question, text: "Rodea los animales.")]).hasPrefix("Rodea los colores"))
+        XCTAssertTrue(SolvedExample.text(for: [Block(kind: .question, text: "Tengo 9 y pierdo 3. ¿Cuántos quedan?")]).contains("5 + 2 = 7"))
+    }
+
+    func testNoAnswersFromTheAIInCalculations() {
+        let commands = BlockCommand.available(for: Block(kind: .question, text: "Tengo 9 cromos. ¿Cuántos quedan si pierdo 3?"))
+        XCTAssertFalse(commands.contains(.choice))
+        XCTAssertFalse(commands.contains(.trueFalse))
     }
 }
 
@@ -238,18 +361,33 @@ final class OutputTests: XCTestCase {
     }
 }
 
-private struct FailingModel: TextModel {
-    func rewrite(_ text: String, rules: [String]) async throws -> [String] { throw AdaptError.emptyAnswer }
-    func question(_ text: String, format: QuestionFormat, context: String, rules: [String]) async throws -> QuestionDraft { throw AdaptError.emptyAnswer }
-    func hint(for question: String, context: String, rules: [String]) async throws -> String { throw AdaptError.emptyAnswer }
-    func glossary(for text: String, rules: [String]) async throws -> [String] { throw AdaptError.emptyAnswer }
-    func example(for questions: [String], rules: [String]) async throws -> String { throw AdaptError.emptyAnswer }
+private struct FixedGenerator: TextGenerator {
+    var text: String
+    func answer(_ request: ModelRequest) async throws -> String { text }
 }
 
-private struct WrongNumberModel: TextModel {
-    func rewrite(_ text: String, rules: [String]) async throws -> [String] { [text] }
-    func question(_ text: String, format: QuestionFormat, context: String, rules: [String]) async throws -> QuestionDraft { QuestionDraft(text: "Ana tiene 20 cromos y pierde 7. ¿Cuántos quedan?") }
-    func hint(for question: String, context: String, rules: [String]) async throws -> String { "" }
-    func glossary(for text: String, rules: [String]) async throws -> [String] { [] }
-    func example(for questions: [String], rules: [String]) async throws -> String { "" }
+/// Repite el texto, salvo en lo que cambia cada prueba.
+private protocol EchoModel: TextModel {}
+extension EchoModel {
+    func reading(_ text: String, for reader: Reader) async throws -> [String] { [text] }
+    func question(_ text: String, format: QuestionFormat, context: String, for reader: Reader) async throws -> QuestionDraft { QuestionDraft(text: text) }
+    func change(_ text: String, order: String, for reader: Reader) async throws -> [String] { [text] }
+    func hint(for question: String, context: String) async throws -> String { "" }
+    func glossary(for text: String) async throws -> [String] { [] }
+}
+
+private struct FailingModel: EchoModel {
+    func reading(_ text: String, for reader: Reader) async throws -> [String] { throw AdaptError.emptyAnswer }
+    func question(_ text: String, format: QuestionFormat, context: String, for reader: Reader) async throws -> QuestionDraft { throw AdaptError.emptyAnswer }
+}
+
+private struct WrongNumberModel: EchoModel {
+    func question(_ text: String, format: QuestionFormat, context: String, for reader: Reader) async throws -> QuestionDraft { QuestionDraft(text: "Ana tiene 20 cromos y pierde 7. ¿Cuántos quedan?") }
+}
+
+/// Al bajar de curso se olvida de la fecha.
+private struct ForgetfulModel: EchoModel {
+    func reading(_ text: String, for reader: Reader) async throws -> [String] {
+        [reader.level == nil ? "El Imperio romano acabó en el año 476." : "El Imperio romano acabó."]
+    }
 }

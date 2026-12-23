@@ -8,7 +8,13 @@ final class AppModel {
     var path: [Screen] = []
     var text = ""
     var pages: [Data] = []
-    var supports: Set<Support> = []
+    var supports: Set<Support> = [] {
+        didSet {
+            // Solo cuando cambia lo que toca: si el docente los quita a mano, no vuelven solos.
+            let before = oldValue.contains(where: \.startsWithPictograms), now = supports.contains(where: \.startsWithPictograms)
+            if before != now { pictograms = now }
+        }
+    }
     var drop = 0
     var pictograms = false
     var course: Int { didSet { UserDefaults.standard.set(course, forKey: "course") } }
@@ -44,7 +50,7 @@ final class AppModel {
             return AppModel(store: SheetStore(folder: folder)) { ScriptedTextModel() }
         }
         #endif
-        return AppModel { AppleTextModel.status == .ready ? AppleTextModel() : nil }
+        return AppModel { AppleTextModel.status == .ready ? PromptedTextModel(generator: AppleTextModel()) : nil }
     }
 
     var engine: AdaptationEngine { AdaptationEngine(model: makeModel()) }

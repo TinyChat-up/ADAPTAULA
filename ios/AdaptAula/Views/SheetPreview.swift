@@ -43,8 +43,11 @@ struct SheetPreview: View {
             .background(.white)
             .accessibilityHidden(true)
             .overlay(alignment: .topLeading) {
-                ForEach(regions.filter { $0.page == index }, id: \.block) { region in
-                    if let block = sheet.blocks.first(where: { $0.id == region.block }) { button(block, region.rect, ratio) }
+                // Sin esta pila los botones se centran entre ellos y quedan más abajo que su bloque.
+                ZStack(alignment: .topLeading) {
+                    ForEach(regions.filter { $0.page == index }, id: \.block) { region in
+                        if let block = sheet.blocks.first(where: { $0.id == region.block }) { button(block, region.rect, ratio) }
+                    }
                 }
             }
             .overlay(alignment: .bottomTrailing) {

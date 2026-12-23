@@ -8,7 +8,7 @@ struct AdaptationEngine: Sendable {
                progress: @Sendable (Double) async -> Void = { _ in }) async throws -> Worksheet {
         let source = SheetParser.parse(raw)
         let layout = SheetLayout.make(for: supports)
-        let rules = Self.rules(supports: supports, course: course, drop: drop)
+        let reader = Self.reader(supports: supports, course: course, drop: drop, text: raw)
         let context = source.paragraphs.joined(separator: "\n")
         let steps = Double(source.paragraphs.count + source.questions.count + 2)
         var done = 0.0
@@ -19,7 +19,7 @@ struct AdaptationEngine: Sendable {
             var block = Block(kind: .text, text: SheetParser.sentences(paragraph).joined(separator: "\n"), source: paragraph)
             if let model {
                 do {
-                    block.text = try await model.rewrite(paragraph, rules: rules).joined(separator: "\n")
+                    block.text = try await Self.reading(paragraph, model: model, reader: reader)
                 } catch is CancellationError { throw CancellationError() } catch { block.needsReview = true }
             }
             blocks.append(block)
@@ -33,9 +33,9 @@ struct AdaptationEngine: Sendable {
                               answerLines: question.options.isEmpty ? 2 : 0)
             if let model {
                 do {
-                    let draft = try await model.question(question.text, format: .open, context: context, rules: rules)
-                    // En un problema las cifras no se tocan: si la IA las cambia, se queda el original.
-                    if SheetGuard.numberWarning(from: question.text, to: draft.text) == nil {
+                    let draft = try await model.question(question.text, format: .open, context: context, for: reader)
+                    // Si la IA cambia las cifras o la tarea, se queda el original.
+                    if SheetGuard.keepsTask(from: question.text, to: draft.text) {
                         block.text = draft.text
                     } else {
                         block.needsReview = true
@@ -50,19 +50,20 @@ struct AdaptationEngine: Sendable {
         var sheet = Worksheet(title: source.title, course: course, drop: model == nil ? 0 : drop, supports: supports,
                               blocks: blocks, layout: layout, original: raw, pages: pages)
         if let model {
-            if supports.contains(.dyslexia) || supports.contains(.easyRead), !context.isEmpty,
-               let terms = try? await model.glossary(for: context, rules: rules) {
+            if !supports.isDisjoint(with: [.dyslexia, .easyRead, .language]), !context.isEmpty,
+               let terms = try? await model.glossary(for: context) {
                 sheet.blocks.insert(Block(kind: .glossary, text: terms.joined(separator: "\n")), at: 0)
             }
             await progress((done + 1) / steps)
-            if supports.contains(.easyRead), !source.questions.isEmpty,
-               let example = try? await model.example(for: source.questions.map(\.text), rules: rules) {
-                sheet.blocks.insert(Block(kind: .example, text: example), at: Self.firstQuestion(in: sheet.blocks))
-            }
+        }
+        if supports.contains(.easyRead), !source.questions.isEmpty {
+            let example = SolvedExample.text(for: sheet.blocks.filter { $0.kind == .question })
+            sheet.blocks.insert(Block(kind: .example, text: example), at: Self.firstQuestion(in: sheet.blocks))
         }
         try Task.checkCancellation()
         if supports.contains(.autism) { sheet.blocks.insert(Self.plan(for: sheet.blocks), at: 0) }
         if pictograms { sheet.addPictograms() }
+        sheet.notes = Self.notes(for: sheet)
         sheet.changes = Self.summary(of: sheet, usedAI: model != nil)
         await progress(1)
         return sheet
@@ -100,17 +101,16 @@ struct AdaptationEngine: Sendable {
             next.blocks.insert(pause, at: questions[(questions.count + 1) / 2])
             changed = [pause.id]
         case .example:
-            guard let model else { throw AdaptError.needsAI }
-            let questions = sheet.blocks.filter { $0.kind == .question }.map(\.text)
+            let questions = sheet.blocks.filter { $0.kind == .question }
             guard !questions.isEmpty else { throw AdaptError.nothingToChange }
-            let block = Block(kind: .example, text: try await model.example(for: questions, rules: rules(sheet)))
+            let block = Block(kind: .example, text: SolvedExample.text(for: questions))
             next.blocks.removeAll { $0.kind == .example }
             next.blocks.insert(block, at: Self.firstQuestion(in: next.blocks))
             changed = [block.id]
         case .glossary:
             guard let model else { throw AdaptError.needsAI }
             let text = Self.reading(sheet).isEmpty ? sheet.original : Self.reading(sheet)
-            let block = Block(kind: .glossary, text: try await model.glossary(for: text, rules: rules(sheet)).joined(separator: "\n"))
+            let block = Block(kind: .glossary, text: try await model.glossary(for: text).joined(separator: "\n"))
             next.blocks.removeAll { $0.kind == .glossary }
             next.blocks.insert(block, at: next.blocks.first?.kind == .plan ? 1 : 0)
             changed = [block.id]
@@ -130,7 +130,8 @@ struct AdaptationEngine: Sendable {
         var next = sheet
         var block = sheet.blocks[index]
         let context = Self.reading(sheet)
-        let rules = rules(sheet)
+        let reader = reader(sheet)
+        var warnings: [String] = []
 
         if command == .moreSpace {
             block.answerLines += 2
@@ -139,15 +140,19 @@ struct AdaptationEngine: Sendable {
             switch command {
             case .simpler, .shorter:
                 let order = command == .simpler ? "Escríbelo más sencillo." : "Escríbelo más corto."
-                try await Self.rewrite(&block, order: order, model: model, context: context, rules: rules)
+                try await Self.rewrite(&block, order: order, model: model, reader: reader)
             case .choice, .trueFalse, .gap:
                 let format: QuestionFormat = command == .choice ? .choice : command == .trueFalse ? .trueFalse : .gap
-                let draft = try await model.question(block.source ?? block.text, format: format, context: context, rules: rules)
-                block.setText(draft.text)
-                block.options = draft.options
-                block.answerLines = 0
+                guard command == .gap || !SheetGuard.isCalculation(block.source ?? block.text) else { throw AdaptError.nothingToChange }
+                let draft = try await model.question(block.source ?? block.text, format: format, context: context, for: reader)
+                if command != .gap { warnings.append("Comprueba que solo haya una respuesta correcta.") }
+                block.update {
+                    $0.text = draft.text
+                    $0.options = draft.options
+                    $0.answerLines = 0
+                }
             case .hint:
-                block.hint = try await model.hint(for: block.text, context: context, rules: rules)
+                block.hint = try await model.hint(for: block.text, context: context)
             case .moreSpace:
                 break
             }
@@ -155,7 +160,7 @@ struct AdaptationEngine: Sendable {
         }
         next.blocks[index] = block
         guard next != sheet else { throw AdaptError.nothingToChange }
-        return Proposal(title: command.name, result: next, changed: [id], warnings: Self.warnings(from: sheet, to: next, ids: [id]))
+        return Proposal(title: command.name, result: next, changed: [id], warnings: warnings + Self.warnings(from: sheet, to: next, ids: [id]))
     }
 
     /// Petición libre. Con un bloque elegido cambia solo ese bloque.
@@ -163,7 +168,7 @@ struct AdaptationEngine: Sendable {
         if id == nil, let command = SheetCommand.match(instruction) {
             return try await propose(command, on: sheet)
         }
-        let order = "Haz este cambio que pide el maestro: \(instruction.prefix(300)). Si el cambio no afecta a este texto, déjalo igual."
+        let order = "\(instruction.prefix(300)). Si el cambio no afecta a este texto, déjalo igual."
         let kinds: Set<BlockKind> = [.text, .question, .glossary, .example, .plan, .pause]
         return try await rewriteAll(sheet, title: instruction, order: order, kinds: id == nil ? [.text, .question] : kinds, only: id)
     }
@@ -179,7 +184,7 @@ struct AdaptationEngine: Sendable {
             try Task.checkCancellation()
             var block = sheet.blocks[index]
             do {
-                try await Self.rewrite(&block, order: order, model: model, context: Self.reading(sheet), rules: rules(sheet))
+                try await Self.rewrite(&block, order: order, model: model, reader: reader(sheet))
             } catch is CancellationError { throw CancellationError() } catch { failure = error; continue }
             guard block.text != sheet.blocks[index].text else { continue }
             block.needsReview = false
@@ -192,29 +197,42 @@ struct AdaptationEngine: Sendable {
         return Proposal(title: title, result: next, changed: changed, warnings: warnings)
     }
 
-    private static func rewrite(_ block: inout Block, order: String, model: any TextModel, context: String, rules: [String]) async throws {
-        if block.kind == .question {
-            // Aquí el enunciado se trata como texto para no perder el formato que ya tenga (huecos, opciones).
-            block.setText(try await model.rewrite(block.text, rules: rules + [order, "Es el enunciado de una actividad. Pide lo mismo y no la contestes."]).joined(separator: " "))
-        } else {
-            block.setText(try await model.rewrite(block.text, rules: rules + [order]).joined(separator: "\n"))
-        }
+    private static func rewrite(_ block: inout Block, order: String, model: any TextModel, reader: Reader) async throws {
+        let text = try await model.change(block.text, order: order, for: reader).joined(separator: "\n")
+        guard block.kind != .question || !block.text.contains("__") || text.contains("__") else { throw AdaptError.emptyAnswer }
+        block.setText(text)
     }
 
-    private func rules(_ sheet: Worksheet) -> [String] {
-        Self.rules(supports: sheet.supports, course: sheet.course, drop: sheet.drop)
+    /// Al bajar de curso, la IA a veces quita una fecha que hace falta en las actividades. Entonces se usa la versión que solo aclara el texto.
+    private static func reading(_ paragraph: String, model: any TextModel, reader: Reader) async throws -> String {
+        let text = try await model.reading(paragraph, for: reader).joined(separator: "\n")
+        guard reader.level != nil, SheetGuard.numberWarning(from: paragraph, to: text) != nil else { return text }
+        return try await model.reading(paragraph, for: Reader(rules: reader.rules)).joined(separator: "\n")
     }
 
-    static func rules(supports: Set<Support>, course: Int, drop: Int) -> [String] {
+    private func reader(_ sheet: Worksheet) -> Reader {
+        Self.reader(supports: sheet.supports, course: sheet.course, drop: sheet.drop, text: sheet.original)
+    }
+
+    static func reader(supports: Set<Support>, course: Int, drop: Int, text: String) -> Reader {
         let target = Course.lowered(course, by: drop)
-        var rules = Support.allCases.filter(supports.contains).map(\.rule)
+        var reader = Reader(rules: Support.allCases.filter(supports.contains).map(\.rule))
         if target < course {
-            rules.append("Adapta el contenido y el vocabulario al nivel de \(Course.all[target]).")
-        } else {
-            rules.append("El nivel es \(Course.all[course]). No bajes el contenido, solo hazlo más accesible.")
+            reader.level = Course.all[target]
+            reader.contents = Curriculum.area(of: text).flatMap { Curriculum.contents(of: $0, course: target) }
         }
-        if Course.isSecondary(course) { rules.append("El alumno es adolescente. El tono debe ser adulto y sobrio.") }
-        return rules
+        if Course.isSecondary(course) { reader.rules.append("El alumno es adolescente. El tono debe ser adulto y sobrio.") }
+        return reader
+    }
+
+    /// Los problemas conservan sus cifras. Si no son del curso elegido, se dice, para que el docente las cambie.
+    private static func notes(for sheet: Worksheet) -> [String] {
+        guard sheet.drop > 0, Curriculum.area(of: sheet.original) == .maths else { return [] }
+        let target = Course.lowered(sheet.course, by: sheet.drop)
+        return sheet.blocks.filter { $0.kind == .question }.enumerated().compactMap { index, block in
+            let extra = Curriculum.beyond(block.text, course: target)
+            return extra.isEmpty ? nil : "La actividad \(index + 1) tiene \(extra.formatted(.list(type: .and).locale(Locale(identifier: "es_ES")))). No es de \(Course.all[target])."
+        }
     }
 
     static func reading(_ sheet: Worksheet) -> String {

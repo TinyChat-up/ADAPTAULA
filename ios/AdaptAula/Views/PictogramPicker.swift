@@ -16,7 +16,7 @@ struct PictogramPicker: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if query.isEmpty {
                         section("En esta parte", chosen.compactMap(PictogramLibrary.named), empty: "Todavía no hay ninguno.")
-                        let suggested = PictogramLibrary.matches(in: block.text).filter { !chosen.contains($0) }
+                        let suggested = block.suggestedPictograms.filter { !chosen.contains($0) }
                         if !suggested.isEmpty { section("Propuestos por el texto", suggested.compactMap(PictogramLibrary.named)) }
                     }
                     section(query.isEmpty ? "Todos" : "Resultados", PictogramLibrary.search(query), empty: "No hay ninguno con esa palabra.")

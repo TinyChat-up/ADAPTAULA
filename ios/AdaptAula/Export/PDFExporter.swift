@@ -98,6 +98,13 @@ enum PDFExporter {
                                    options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).height)
         }
 
+        /// Lo que va a ocupar `text`, con las mismas cuentas.
+        func textHeight(_ string: String, bold: Bool = false, inset: CGFloat = 0) -> CGFloat {
+            string.components(separatedBy: "\n").filter { !$0.isEmpty }.reduce(0) {
+                $0 + height(NSAttributedString(string: $1, attributes: attributes(bold: bold)), width: width - inset * 2) + layout.lineSpacing
+            }
+        }
+
         /// Escribe línea a línea para que un texto largo pase de página sin cortarse.
         mutating func text(_ string: String, bold: Bool = false, inset: CGFloat = 0) {
             for line in string.components(separatedBy: "\n") where !line.isEmpty {
@@ -197,10 +204,7 @@ enum PDFExporter {
 
         mutating func box(_ title: String, _ block: Block, fill: UIColor) {
             let content = block.text
-            let body = NSAttributedString(string: content, attributes: attributes())
-            let lines = CGFloat(content.components(separatedBy: "\n").count)
-            var size = height(body, width: width - 28) + lines * layout.lineSpacing
-            size += layout.fontSize + 36
+            var size = 20 + textHeight(title, bold: true, inset: 14) + textHeight(content, inset: 14)
             if !block.pictograms.isEmpty { size += Self.pictogramRow }
             if y + size > bottom, size < bottom - margin { newPage() }
             if y + size <= bottom {
@@ -216,7 +220,7 @@ enum PDFExporter {
             text(title, bold: true, inset: 14)
             pictograms(block.pictograms, inset: 14)
             text(content, inset: 14)
-            y = max(y, start + size - 12) + 14
+            y = max(y, start + size - 12) + 16
         }
 
         mutating func rule() {

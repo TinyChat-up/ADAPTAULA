@@ -12,8 +12,12 @@ struct Pictogram: Codable, Identifiable, Equatable, Sendable {
 }
 
 /// Pictogramas Mulberry (CC BY-SA 4.0). Se eligen con un diccionario, no con IA: si una palabra no está, no se inventa un dibujo.
+/// Los de instrucciones (rodear, unir, completar…) son dibujos propios.
 enum PictogramLibrary {
     static let perBlock = 6
+    /// Instrucciones de una actividad, en primer lugar para que siempre estén en el mismo sitio.
+    static let actions: Set = ["leer", "escribir", "pensar", "rodear", "unir", "completar", "subrayar", "tachar", "marcar", "ordenar", "calcular",
+                               "contestar", "copiar", "dibujar", "colorear", "recortar", "pegar", "escuchar", "clasificar", "buscar", "mirar", "contar"]
     static let credit = "Pictogramas: Mulberry Symbols © Steve Lee, CC BY-SA 4.0, mulberrysymbols.org"
 
     static let all: [Pictogram] = {
@@ -40,8 +44,6 @@ enum PictogramLibrary {
         }
         return names
     }
-
-    static func suggestions(for text: String) -> [String] { Array(matches(in: text).prefix(perBlock)) }
 
     /// Tras cambiar un texto quita los pictogramas de palabras que ya no están y añade los de las nuevas.
     /// Respeta los que el docente haya puesto o quitado a mano.

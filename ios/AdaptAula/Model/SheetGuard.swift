@@ -17,6 +17,24 @@ enum SheetGuard {
         return nil
     }
 
+    /// Un problema o una cuenta. Aquí la IA no propone respuestas, porque se equivoca al calcular.
+    static func isCalculation(_ text: String) -> Bool {
+        let clean = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
+        let asks = ["cuant", "calcula", "halla", "a que hora", "resuelve", "="].contains { clean.contains($0) }
+        return asks && !numbers(in: text).isEmpty
+    }
+
+    /// El enunciado nuevo pide lo mismo: conserva las cifras, los huecos y la acción, y no se alarga contando la respuesta.
+    static func keepsTask(from before: String, to after: String) -> Bool {
+        guard numberWarning(from: before, to: after) == nil else { return false }
+        if before.contains("__"), !after.contains("__") { return false }
+        // Escribir, explicar o pensar se pueden decir de otra forma. Rodear o unir, no.
+        let fixed: Set = ["rodear", "unir", "completar", "subrayar", "tachar", "marcar", "ordenar", "copiar", "dibujar", "colorear", "recortar", "pegar"]
+        let old = fixed.intersection(PictogramLibrary.matches(in: before))
+        guard old.isSubset(of: PictogramLibrary.matches(in: after)) else { return false }
+        return after.count <= before.count * 2 + 40
+    }
+
     /// El modelo a veces contesta con una negativa en lugar del texto.
     static func isRefusal(_ text: String) -> Bool {
         let start = text.prefix(60).lowercased()

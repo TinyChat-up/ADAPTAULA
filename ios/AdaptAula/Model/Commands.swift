@@ -23,8 +23,8 @@ enum SheetCommand: String, CaseIterable, Identifiable, Sendable {
 
     var needsAI: Bool {
         switch self {
-        case .simpler, .shorter, .example, .glossary: true
-        case .pictograms, .noPictograms, .steps, .twoParts, .biggerText, .moreSpace: false
+        case .simpler, .shorter, .glossary: true
+        case .pictograms, .noPictograms, .example, .steps, .twoParts, .biggerText, .moreSpace: false
         }
     }
 
@@ -74,8 +74,9 @@ enum BlockCommand: String, CaseIterable, Identifiable, Sendable {
 
     var needsAI: Bool { self != .moreSpace }
 
-    static func available(for kind: BlockKind) -> [BlockCommand] {
-        switch kind {
+    static func available(for block: Block) -> [BlockCommand] {
+        switch block.kind {
+        case .question where SheetGuard.isCalculation(block.source ?? block.text): [.simpler, .hint, .moreSpace]
         case .question: [.simpler, .choice, .trueFalse, .gap, .hint, .moreSpace]
         case .text, .glossary, .example: [.simpler, .shorter]
         case .plan, .pause: []

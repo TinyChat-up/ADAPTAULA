@@ -57,39 +57,38 @@ struct OptionsView: View {
         @Bindable var app = app
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                MarkedTitle(before: "¿Qué ", marked: "necesita", after: "?", color: .lilac)
-                Text("Puedes elegir más de uno. No sale impreso en la ficha.").foregroundStyle(Color.soft).padding(.bottom, 6)
-                ForEach(Support.allCases) { support in card(support) }
-                Toggle(isOn: $app.pictograms) {
-                    Text("Con pictogramas").font(.headline)
-                    Text("Añade dibujos a las palabras conocidas. Podrás quitarlos o elegir otros.").font(.subheadline).foregroundStyle(Color.soft)
-                }
-                .tint(Color(hex: 0x6433E8))
-                .padding(16)
-                .background(.white, in: .rect(cornerRadius: 16))
-                .accessibilityIdentifier("pictograms")
-                Text("Nivel").font(.title3.bold()).padding(.top, 16).accessibilityAddTraits(.isHeader)
-                HStack {
-                    Text("La ficha es de")
-                    Spacer()
-                    Picker("Curso de la ficha", selection: $app.course) {
-                        ForEach(Course.all.indices, id: \.self) { Text(Course.all[$0]).tag($0) }
-                    }
-                }
+                Text("¿De qué curso es la ficha?").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                courses("Primaria", Array(0..<6))
+                courses("ESO", Array(6..<10))
                 if app.hasAI {
+                    Text("¿A qué nivel la quieres?").font(.title3.bold()).padding(.top, 12).accessibilityAddTraits(.isHeader)
                     Picker("Nivel del contenido", selection: $app.drop) {
-                        Text("Su curso").tag(0)
+                        Text("El mismo").tag(0)
                         ForEach(1...3, id: \.self) { drop in
                             if app.course >= drop { Text("−\(drop)").tag(drop).accessibilityLabel("\(drop) cursos menos") }
                         }
                     }
                     .pickerStyle(.segmented)
-                    Text(app.drop == 0 ? "Solo cambia la forma de presentarla. El objetivo es el mismo."
-                         : "Baja el contenido a \(Course.all[Course.lowered(app.course, by: app.drop)]). Hazlo solo si lo marca su ACI.")
-                        .font(.subheadline).foregroundStyle(Color.soft)
+                    if app.drop > 0 {
+                        Text("Contenidos de \(Course.all[Course.lowered(app.course, by: app.drop)]). Hazlo solo si lo marca su ACI.")
+                            .font(.subheadline).foregroundStyle(Color.soft)
+                    }
                 } else {
-                    BasicModeNote()
+                    BasicModeNote().padding(.top, 8)
                 }
+                Text("¿Qué necesita?").font(.title3.bold()).padding(.top, 12).accessibilityAddTraits(.isHeader)
+                Text("Puedes elegir más de uno. No sale impreso en la ficha.").font(.subheadline).foregroundStyle(Color.soft)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10, alignment: .top)], spacing: 10) {
+                    ForEach(Support.allCases) { support in card(support) }
+                }
+                Toggle(isOn: $app.pictograms) {
+                    Text("Con pictogramas").font(.headline)
+                    Text("Dibujos para las instrucciones y las palabras conocidas.").font(.subheadline).foregroundStyle(Color.soft)
+                }
+                .tint(Color(hex: 0x6433E8))
+                .padding(16)
+                .background(.white, in: .rect(cornerRadius: 16))
+                .accessibilityIdentifier("pictograms")
             }
             .padding(20)
             .foregroundStyle(Color.ink)
@@ -107,24 +106,41 @@ struct OptionsView: View {
         .onChange(of: app.course) { _, course in app.drop = min(app.drop, course) }
     }
 
+    private func courses(_ stage: String, _ range: [Int]) -> some View {
+        HStack(spacing: 6) {
+            Text(stage).font(.subheadline.weight(.semibold)).frame(width: 66, alignment: .leading)
+            ForEach(range, id: \.self) { index in
+                let isOn = app.course == index
+                Button { app.course = index } label: {
+                    Text("\(index - range[0] + 1).º").font(.callout.bold())
+                        .foregroundStyle(isOn ? .white : Color.ink)
+                        .frame(maxWidth: 60, minHeight: 44)
+                        .background(isOn ? Color.ink : .white, in: .rect(cornerRadius: 12))
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Course.all[index])
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
+    }
+
     private func card(_ support: Support) -> some View {
         let isOn = app.supports.contains(support)
         return Button {
-            if isOn { app.supports.remove(support) } else {
-                app.supports.insert(support)
-                if support == .autism || support == .easyRead { app.pictograms = true }
-            }
+            if isOn { app.supports.remove(support) } else { app.supports.insert(support) }
         } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(support.name).font(.title3.bold())
-                    Text(support.detail).font(.subheadline)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .top) {
+                    Text(support.name).font(.headline)
+                    Spacer(minLength: 4)
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title3)
                 }
-                Spacer()
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title2)
+                Text(support.detail).font(.footnote)
             }
             .multilineTextAlignment(.leading)
-            .padding(16)
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
             .background(support.color, in: .rect(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).stroke(Color.ink, lineWidth: isOn ? 2.5 : 0) }
             .contentShape(.rect)
@@ -203,7 +219,7 @@ struct AboutView: View {
                     Text("AdaptAula no diagnostica ni decide medidas. Propone cambios y tú eliges.")
                 }
                 Section("Pictogramas") {
-                    Text("Son de Mulberry Symbols, © Steve Lee, con licencia Creative Commons BY-SA 4.0. Se han pasado a imagen y se les ha puesto nombre en español.")
+                    Text("Son de Mulberry Symbols, © Steve Lee, con licencia Creative Commons BY-SA 4.0. Se han pasado a imagen y se les ha puesto nombre en español. Los de instrucciones, como rodear o unir, son nuestros.")
                     Link("mulberrysymbols.org", destination: URL(string: "https://mulberrysymbols.org")!)
                     Link("Ver la licencia", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
                 }

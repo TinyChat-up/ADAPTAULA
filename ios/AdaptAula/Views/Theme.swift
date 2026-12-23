@@ -11,6 +11,7 @@ extension Color {
     static let teal = Color(hex: 0x9CD3D0)
     static let coral = Color(hex: 0xF59D8F)
     static let lilac = Color(hex: 0xC5B4EA)
+    static let sky = Color(hex: 0xA9CDF2)
     static let sun = Color(hex: 0xFFE07A)
 }
 
@@ -21,6 +22,7 @@ extension Support {
         case .adhd: .coral
         case .autism: .lilac
         case .easyRead: .sun
+        case .language: .sky
         }
     }
 }

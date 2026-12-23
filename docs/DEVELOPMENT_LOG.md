@@ -7,6 +7,9 @@
 - CI nueva `.github/workflows/ios.yml`: compila en Release sin firmar y pasa pruebas en simulador. `vercel.json` desactiva el despliegue de esta rama.
 - Simulado: las pruebas de pantalla usan un modelo fijo. Pendiente: calidad real del modelo de Apple en un iPhone compatible, firma y publicación.
 - El resultado enseña las páginas reales del PDF y se toca cada parte sobre ellas. Pictogramas Mulberry (CC BY-SA 4.0) con diccionario español, sin IA. ARASAAC se descarta porque su licencia no permite el uso comercial.
+- Prueba en ordenador de Gemma 4 E2B con fichas sintéticas: reescribe bien con peticiones cortas y un ejemplo dentro. Falla al escribir ejemplos resueltos, al calcular y al inventar frases falsas. Por eso los ejemplos están escritos a mano, en los problemas no hay preguntas de elegir y las peticiones viven en `PromptedTextModel`, comunes a cualquier modelo.
+- TEL, pictogramas de instrucciones y contenidos por ciclo del currículo de Primaria (`Curriculum`). Las cifras de los problemas no se bajan solas: se avisa.
+- Pendiente del responsable: motor de IA (Gemma 4 en iPhone y Android, o Apple). Sin probar en un móvil real.
 - Sin cambios en la web, Supabase, Stripe ni modelos de pago.
 - Siguiente acción: ejecutar la app en un iPhone con Apple Intelligence y valorar fichas reales sin datos de alumnado.
 

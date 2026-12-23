@@ -15,16 +15,20 @@ Para probarla: abrir `AdaptAula.xcodeproj`, elegir el equipo en *Signing & Capab
 | Carpeta | Qué hace |
 |---|---|
 | `Model/` | Ficha por bloques, lectura de la estructura, cambios propuestos y comprobaciones sin IA. |
-| `AI/` | `AdaptationEngine` tiene las reglas pedagógicas. `AppleTextModel` es el único archivo que usa Foundation Models. |
+| `AI/` | `AdaptationEngine` tiene las reglas pedagógicas. `PromptedTextModel` tiene las peticiones, iguales para cualquier modelo. `AppleTextModel` es el único archivo que usa Foundation Models. |
 | `Capture/` | Escáner, Vision y PDF. |
 | `Export/` | PDF en A4. También dice dónde queda cada bloque, para poder tocarlo en pantalla. |
-| `Pictogramas/` | 350 imágenes de Mulberry Symbols y `pictogramas.json`, el diccionario en español. |
+| `Pictogramas/` | 350 imágenes de Mulberry Symbols, 11 propias de instrucciones (`picto-accion-*`) y `pictogramas.json`, el diccionario en español. |
 | `Views/` | Pantallas. |
 
 Decisiones:
 
 - La IA trabaja bloque a bloque, porque el contexto del modelo es pequeño. Si un bloque falla, se queda el original y se avisa.
-- Si la IA cambia una cifra de un enunciado al adaptar la ficha, se descarta su versión.
+- Si la IA cambia una cifra, un hueco o la acción (rodear, unir…) de un enunciado, se descarta su versión.
+- Los ejemplos resueltos están escritos a mano. En las pruebas, la IA daba la respuesta de la actividad del alumno.
+- En los problemas de cálculo no se piden opciones a la IA, porque se equivoca al calcular.
+- Al bajar de curso, `Curriculum` da a la IA los contenidos del ciclo. El currículo los fija por ciclos, no por cursos. Las cifras de los problemas no se cambian: si no son de ese nivel, se avisa.
+- Los pictogramas vienen puestos en TEA y discapacidad intelectual, con la instrucción siempre en primer lugar.
 - Ningún cambio del asistente se aplica hasta que el docente lo acepta, y se puede deshacer.
 - El PDF no imprime el diagnóstico ni el nivel.
 - Al modelo llega la necesidad («una idea por frase»), no el diagnóstico.
