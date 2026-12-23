@@ -50,6 +50,15 @@ jobs:
         if: always()
         working-directory: ios
         run: xcrun xcresulttool export attachments --path pruebas.xcresult --output-path capturas || true
+      # Copias pequeñas en el registro, para revisarlas sin descargar el archivo.
+      - name: Capturas en el registro
+        if: always() && matrix.grupo == 'AdaptAulaUITests'
+        working-directory: ios
+        run: |
+          jq -r '.[].attachments[] | select(.exportedFileName | endswith(".png")) | [.suggestedHumanReadableName, .exportedFileName] | @tsv' capturas/manifest.json | while IFS=$'\t' read -r name file; do
+            sips -s format jpeg -s formatOptions 55 -Z 1100 "capturas/$file" --out /tmp/c.jpg > /dev/null
+            echo "CAPTURA ${name%%_*} $(base64 -i /tmp/c.jpg | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
