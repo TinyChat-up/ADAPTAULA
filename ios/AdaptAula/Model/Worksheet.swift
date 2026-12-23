@@ -59,6 +59,14 @@ struct Block: Identifiable, Codable, Equatable, Sendable {
     var answerLines = 0
     /// La IA no pudo con este bloque y se ha dejado con el texto original.
     var needsReview = false
+    /// Nombres en `PictogramLibrary`.
+    var pictograms: [String] = []
+
+    /// Cambia el texto y ajusta los pictogramas que ya tuviera.
+    mutating func setText(_ new: String) {
+        pictograms = PictogramLibrary.updated(pictograms, from: text, to: new)
+        text = new
+    }
 }
 
 struct SheetLayout: Codable, Equatable, Sendable {
@@ -103,6 +111,13 @@ struct Worksheet: Identifiable, Codable, Equatable, Sendable {
     var changes: [String] = []
 
     var hasUnreadBlocks: Bool { blocks.contains(where: \.needsReview) }
+    var hasPictograms: Bool { blocks.contains { !$0.pictograms.isEmpty } }
+
+    mutating func addPictograms(only ids: Set<UUID>? = nil) {
+        for index in blocks.indices where blocks[index].pictograms.isEmpty && ids?.contains(blocks[index].id) != false {
+            blocks[index].pictograms = PictogramLibrary.suggestions(for: blocks[index].text)
+        }
+    }
 }
 
 /// Lo que se ha leído de la ficha, antes de adaptar.

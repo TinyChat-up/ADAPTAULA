@@ -1,5 +1,17 @@
 import UIKit
 
+/// La ficha ya maquetada: el PDF y dónde ha quedado cada bloque. La pantalla enseña este mismo documento.
+struct SheetDocument: Sendable {
+    struct Region: Sendable {
+        var page: Int
+        var block: UUID
+        var rect: CGRect
+    }
+
+    var data: Data
+    var regions: [Region]
+}
+
 /// PDF en A4. No imprime el diagnóstico ni el nivel: el alumno no debe verse señalado por su ficha.
 enum PDFExporter {
     static let page = CGRect(x: 0, y: 0, width: 595.2, height: 841.8)
@@ -14,34 +26,63 @@ enum PDFExporter {
         return url
     }
 
-    static func data(for sheet: Worksheet) -> Data {
+    static func data(for sheet: Worksheet) -> Data { document(for: sheet).data }
+
+    static func document(for sheet: Worksheet) -> SheetDocument {
         let format = UIGraphicsPDFRendererFormat()
         format.documentInfo = [kCGPDFContextTitle as String: sheet.title, kCGPDFContextCreator as String: "AdaptAula"]
-        return UIGraphicsPDFRenderer(bounds: page, format: format).pdfData { context in
-            var writer = Writer(context: context, layout: sheet.layout)
+        var regions: [SheetDocument.Region] = []
+        let data = UIGraphicsPDFRenderer(bounds: page, format: format).pdfData { context in
+            var writer = Writer(context: context, layout: sheet.layout, showsCredit: sheet.hasPictograms)
             writer.newPage()
             writer.header(sheet.title)
             var step = 1
             for block in sheet.blocks {
+                writer.block = block.id
                 writer.draw(block, step: &step)
             }
+            writer.block = nil
+            writer.showsCredit = false
+            regions = writer.regions
             if sheet.attachOriginal {
                 for data in sheet.pages { writer.image(data) }
             }
         }
+        return SheetDocument(data: data, regions: regions)
     }
 
     private struct Writer {
         let context: UIGraphicsPDFRendererContext
         let layout: SheetLayout
+        var showsCredit: Bool
         var y: CGFloat = 0
+        var pageIndex = -1
+        /// Bloque que se está dibujando.
+        var block: UUID?
+        var regions: [SheetDocument.Region] = []
 
         var width: CGFloat { page.width - margin * 2 }
         var bottom: CGFloat { page.height - margin }
 
         mutating func newPage() {
             context.beginPage()
+            pageIndex += 1
             y = margin
+            if showsCredit {
+                NSAttributedString(string: PictogramLibrary.credit, attributes: [.font: UIFont.systemFont(ofSize: 7), .foregroundColor: UIColor.darkGray])
+                    .draw(at: CGPoint(x: margin, y: page.height - 30))
+            }
+        }
+
+        /// Apunta que el bloque actual ocupa esta franja de la página.
+        mutating func mark(_ top: CGFloat, _ bottom: CGFloat) {
+            guard let block else { return }
+            let rect = CGRect(x: margin - 8, y: top - 4, width: width + 16, height: bottom - top + 8)
+            if let last = regions.indices.last, regions[last].block == block, regions[last].page == pageIndex {
+                regions[last].rect = regions[last].rect.union(rect)
+            } else {
+                regions.append(.init(page: pageIndex, block: block, rect: rect))
+            }
         }
 
         func attributes(bold: Bool = false, scale: CGFloat = 1) -> [NSAttributedString.Key: Any] {
@@ -65,6 +106,7 @@ enum PDFExporter {
                 if y + size > bottom { newPage() }
                 text.draw(with: CGRect(x: margin + inset, y: y, width: width - inset * 2, height: size + 2),
                           options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+                mark(y, y + size)
                 y += size + layout.lineSpacing
             }
         }
@@ -82,12 +124,13 @@ enum PDFExporter {
 
         mutating func draw(_ block: Block, step: inout Int) {
             switch block.kind {
-            case .plan: box("Qué voy a hacer", block.text)
-            case .glossary: box("Palabras clave", block.text)
-            case .example: box("Ejemplo", block.text)
-            case .pause: rule(); text(block.text, bold: true); rule()
+            case .plan: box("Qué voy a hacer", block, fill: UIColor(red: 0.945, green: 0.925, blue: 0.992, alpha: 1))
+            case .glossary: box("Palabras clave", block, fill: UIColor(red: 0.89, green: 0.96, blue: 0.953, alpha: 1))
+            case .example: box("Ejemplo", block, fill: UIColor(red: 1, green: 0.953, blue: 0.788, alpha: 1))
+            case .pause: rule(); pictograms(block.pictograms); text(block.text, bold: true); rule()
             case .text:
                 if layout.numberedSteps { heading("Paso \(step). Lee"); step += 1 }
+                pictograms(block.pictograms)
                 text(block.text)
                 y += 10
             case .question:
@@ -98,15 +141,17 @@ enum PDFExporter {
         mutating func question(_ block: Block, step: inout Int) {
             // Enunciado y espacio de respuesta van juntos en la misma página.
             let body = NSAttributedString(string: ([block.text] + block.options + [block.hint ?? ""]).joined(separator: "\n"), attributes: attributes(bold: true))
-            let needed = height(body, width: width) + CGFloat(block.answerLines) * 28 + 40
+            let needed = height(body, width: width) + CGFloat(block.answerLines) * 28 + 40 + (block.pictograms.isEmpty ? 0 : Self.pictogramRow)
             if y + needed > bottom, needed < bottom - margin { newPage() }
             heading(layout.numberedSteps ? "Paso \(step). Contesta" : "Actividad \(step)")
             step += 1
+            pictograms(block.pictograms)
             text(block.text, bold: true)
             if let hint = block.hint { text("Pista: \(hint)") }
             for option in block.options { text("☐  \(option)", inset: 8) }
             for _ in 0..<block.answerLines {
                 if y + 28 > bottom { newPage() }
+                mark(y, y + 26)
                 y += 26
                 line(at: y)
             }
@@ -123,26 +168,60 @@ enum PDFExporter {
                 UIColor.black.setStroke()
                 UIBezierPath(roundedRect: CGRect(x: page.width - margin - 16, y: y, width: 14, height: 14), cornerRadius: 3).stroke()
             }
+            mark(y, y + 16)
             y += 20
         }
 
-        mutating func box(_ title: String, _ content: String) {
+        static let pictogramRow: CGFloat = 78
+
+        /// Una fila con el dibujo y su palabra debajo.
+        mutating func pictograms(_ names: [String], inset: CGFloat = 0) {
+            let found = names.prefix(PictogramLibrary.perBlock).compactMap(PictogramLibrary.named)
+            guard !found.isEmpty else { return }
+            if y + Self.pictogramRow > bottom { newPage() }
+            let cell = (width - inset * 2) / CGFloat(PictogramLibrary.perBlock)
+            let centered = NSMutableParagraphStyle()
+            centered.alignment = .center
+            centered.lineBreakMode = .byTruncatingTail
+            for (index, picto) in found.enumerated() {
+                let x = margin + inset + cell * CGFloat(index)
+                if let path = PictogramLibrary.url(picto)?.path, let image = UIImage(contentsOfFile: path) {
+                    image.draw(in: CGRect(x: x + (cell - 52) / 2, y: y, width: 52, height: 52))
+                }
+                (picto.name as NSString).draw(in: CGRect(x: x, y: y + 54, width: cell, height: 15),
+                                              withAttributes: [.font: UIFont.systemFont(ofSize: 11, weight: .medium), .paragraphStyle: centered])
+            }
+            mark(y, y + 70)
+            y += Self.pictogramRow
+        }
+
+        mutating func box(_ title: String, _ block: Block, fill: UIColor) {
+            let content = block.text
             let body = NSAttributedString(string: content, attributes: attributes())
-            let size = height(body, width: width - 28) + CGFloat(content.components(separatedBy: "\n").count) * layout.lineSpacing + 48
+            let lines = CGFloat(content.components(separatedBy: "\n").count)
+            var size = height(body, width: width - 28) + lines * layout.lineSpacing
+            size += layout.fontSize + 36
+            if !block.pictograms.isEmpty { size += Self.pictogramRow }
             if y + size > bottom, size < bottom - margin { newPage() }
             if y + size <= bottom {
                 UIColor(white: 0.45, alpha: 1).setStroke()
-                UIBezierPath(roundedRect: CGRect(x: margin, y: y, width: width, height: size), cornerRadius: 8).stroke()
+                fill.setFill()
+                let frame = UIBezierPath(roundedRect: CGRect(x: margin, y: y, width: width, height: size), cornerRadius: 8)
+                frame.fill()
+                frame.stroke()
+                mark(y, y + size)
             }
             y += 12
             let start = y
             text(title, bold: true, inset: 14)
+            pictograms(block.pictograms, inset: 14)
             text(content, inset: 14)
             y = max(y, start + size - 12) + 14
         }
 
         mutating func rule() {
             y += 4
+            mark(y, y + 1)
             line(at: y)
             y += 12
         }

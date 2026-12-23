@@ -17,7 +17,8 @@ Para probarla: abrir `AdaptAula.xcodeproj`, elegir el equipo en *Signing & Capab
 | `Model/` | Ficha por bloques, lectura de la estructura, cambios propuestos y comprobaciones sin IA. |
 | `AI/` | `AdaptationEngine` tiene las reglas pedagógicas. `AppleTextModel` es el único archivo que usa Foundation Models. |
 | `Capture/` | Escáner, Vision y PDF. |
-| `Export/` | PDF en A4. |
+| `Export/` | PDF en A4. También dice dónde queda cada bloque, para poder tocarlo en pantalla. |
+| `Pictogramas/` | 350 imágenes de Mulberry Symbols y `pictogramas.json`, el diccionario en español. |
 | `Views/` | Pantallas. |
 
 Decisiones:
@@ -27,7 +28,13 @@ Decisiones:
 - Ningún cambio del asistente se aplica hasta que el docente lo acepta, y se puede deshacer.
 - El PDF no imprime el diagnóstico ni el nivel.
 - Al modelo llega la necesidad («una idea por frase»), no el diagnóstico.
+- La pantalla del resultado enseña las páginas reales del PDF, así que lo que se ve es lo que se imprime.
+- Los pictogramas se eligen con un diccionario, sin IA. Si una palabra no está o es ambigua, no se pone dibujo. El docente puede añadir, cambiar o quitar.
 - `ScriptedTextModel` solo existe en `DEBUG`, para las pruebas de pantalla.
+
+## Licencia de los pictogramas
+
+Son de [Mulberry Symbols](https://mulberrysymbols.org), © 2018-2026 Steve Lee, con licencia [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Se han convertido de SVG a PNG de 256 px y se les ha puesto nombre en español. Las imágenes y `pictogramas.json` conservan esa misma licencia. El crédito sale en «Información» y al pie de cada ficha con pictogramas. No se usa ARASAAC porque su licencia (CC BY-NC-SA) no permite el uso comercial.
 
 ## Pendiente antes de publicar
 

@@ -4,7 +4,7 @@ import Foundation
 struct AdaptationEngine: Sendable {
     var model: (any TextModel)?
 
-    func adapt(_ raw: String, supports: Set<Support>, course: Int, drop: Int, pages: [Data] = [],
+    func adapt(_ raw: String, supports: Set<Support>, course: Int, drop: Int, pictograms: Bool = false, pages: [Data] = [],
                progress: @Sendable (Double) async -> Void = { _ in }) async throws -> Worksheet {
         let source = SheetParser.parse(raw)
         let layout = SheetLayout.make(for: supports)
@@ -62,6 +62,7 @@ struct AdaptationEngine: Sendable {
         }
         try Task.checkCancellation()
         if supports.contains(.autism) { sheet.blocks.insert(Self.plan(for: sheet.blocks), at: 0) }
+        if pictograms { sheet.addPictograms() }
         sheet.changes = Self.summary(of: sheet, usedAI: model != nil)
         await progress(1)
         return sheet
@@ -73,6 +74,12 @@ struct AdaptationEngine: Sendable {
         var next = sheet
         var changed: Set<UUID> = []
         switch command {
+        case .pictograms:
+            next.addPictograms()
+            changed = Set(next.blocks.filter { !sheet.blocks.contains($0) }.map(\.id))
+            guard !changed.isEmpty else { throw AdaptError.noPictogramsFound }
+        case .noPictograms:
+            for index in next.blocks.indices { next.blocks[index].pictograms = [] }
         case .biggerText:
             guard sheet.layout.fontSize < 22 else { throw AdaptError.nothingToChange }
             next.layout.fontSize += 2
@@ -112,6 +119,8 @@ struct AdaptationEngine: Sendable {
         case .shorter:
             return try await rewriteAll(sheet, title: command.name, order: "Escríbelo más corto. Conserva las ideas que hacen falta para contestar las actividades.", kinds: [.text])
         }
+        // Si la ficha ya lleva pictogramas, las partes nuevas también.
+        if sheet.hasPictograms, command == .example || command == .glossary { next.addPictograms(only: changed) }
         guard next != sheet else { throw AdaptError.nothingToChange }
         return Proposal(title: command.name, result: next, changed: changed)
     }
@@ -134,7 +143,7 @@ struct AdaptationEngine: Sendable {
             case .choice, .trueFalse, .gap:
                 let format: QuestionFormat = command == .choice ? .choice : command == .trueFalse ? .trueFalse : .gap
                 let draft = try await model.question(block.source ?? block.text, format: format, context: context, rules: rules)
-                block.text = draft.text
+                block.setText(draft.text)
                 block.options = draft.options
                 block.answerLines = 0
             case .hint:
@@ -186,9 +195,9 @@ struct AdaptationEngine: Sendable {
     private static func rewrite(_ block: inout Block, order: String, model: any TextModel, context: String, rules: [String]) async throws {
         if block.kind == .question {
             // Aquí el enunciado se trata como texto para no perder el formato que ya tenga (huecos, opciones).
-            block.text = try await model.rewrite(block.text, rules: rules + [order, "Es el enunciado de una actividad. Pide lo mismo y no la contestes."]).joined(separator: " ")
+            block.setText(try await model.rewrite(block.text, rules: rules + [order, "Es el enunciado de una actividad. Pide lo mismo y no la contestes."]).joined(separator: " "))
         } else {
-            block.text = try await model.rewrite(block.text, rules: rules + [order]).joined(separator: "\n")
+            block.setText(try await model.rewrite(block.text, rules: rules + [order]).joined(separator: "\n"))
         }
     }
 
@@ -240,6 +249,7 @@ struct AdaptationEngine: Sendable {
         if sheet.supports.contains(.autism) { items.append("Un guion con lo que hay que hacer") }
         if sheet.blocks.contains(where: { $0.kind == .glossary }) { items.append("Palabras difíciles explicadas") }
         if sheet.blocks.contains(where: { $0.kind == .example }) { items.append("Un ejemplo resuelto") }
+        if sheet.hasPictograms { items.append("Pictogramas de las palabras más importantes") }
         if sheet.drop > 0 { items.append("Contenido bajado a \(Course.all[Course.lowered(sheet.course, by: sheet.drop)])") }
         return items
     }

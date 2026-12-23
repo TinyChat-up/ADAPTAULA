@@ -18,13 +18,14 @@ protocol TextModel: Sendable {
 }
 
 enum AdaptError: LocalizedError {
-    case needsAI, emptyAnswer, nothingToChange
+    case needsAI, emptyAnswer, nothingToChange, noPictogramsFound
 
     var errorDescription: String? {
         switch self {
         case .needsAI: "Este cambio necesita Apple Intelligence."
         case .emptyAnswer: "No ha salido un buen resultado. Prueba con otras palabras."
         case .nothingToChange: "No hay nada que cambiar aquí."
+        case .noPictogramsFound: "No hay pictogramas para las palabras de esta ficha. Toca una parte y elígelos tú."
         }
     }
 }

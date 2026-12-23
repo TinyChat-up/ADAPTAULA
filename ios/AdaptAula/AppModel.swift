@@ -10,6 +10,7 @@ final class AppModel {
     var pages: [Data] = []
     var supports: Set<Support> = []
     var drop = 0
+    var pictograms = false
     var course: Int { didSet { UserDefaults.standard.set(course, forKey: "course") } }
 
     var sheet: Worksheet?
@@ -57,6 +58,7 @@ final class AppModel {
         self.pages = pages
         supports = []
         drop = 0
+        pictograms = false
         path = [.review]
     }
 
@@ -78,10 +80,10 @@ final class AppModel {
     func adapt() {
         progress = 0
         path = [.review, .options, .working]
-        let engine = engine, text = text, supports = supports, course = course, drop = drop, pages = pages
+        let engine = engine, text = text, supports = supports, course = course, drop = drop, pictograms = pictograms, pages = pages
         task = Task {
             do {
-                let sheet = try await engine.adapt(text, supports: supports, course: course, drop: drop, pages: pages) { value in
+                let sheet = try await engine.adapt(text, supports: supports, course: course, drop: drop, pictograms: pictograms, pages: pages) { value in
                     await MainActor.run { self.progress = value }
                 }
                 try Task.checkCancellation()
@@ -167,7 +169,7 @@ final class AppModel {
     func edit(_ id: UUID, text: String) {
         change { sheet in
             guard let index = sheet.blocks.firstIndex(where: { $0.id == id }) else { return }
-            sheet.blocks[index].text = text
+            sheet.blocks[index].setText(text)
             sheet.blocks[index].needsReview = false
         }
     }
@@ -175,6 +177,13 @@ final class AppModel {
     func remove(_ id: UUID) {
         change { $0.blocks.removeAll { $0.id == id } }
         selected = nil
+    }
+
+    func setPictograms(_ names: [String], on id: UUID) {
+        change { sheet in
+            guard let index = sheet.blocks.firstIndex(where: { $0.id == id }) else { return }
+            sheet.blocks[index].pictograms = names
+        }
     }
 
     func setAttachOriginal(_ on: Bool) { change { $0.attachOriginal = on } }

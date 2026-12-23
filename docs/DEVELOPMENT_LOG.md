@@ -6,6 +6,7 @@
 - La app parte de apoyos por diagnóstico, a petición del responsable. Se pueden combinar, el modelo recibe la necesidad y no el diagnóstico, y el PDF no imprime ninguno de los dos.
 - CI nueva `.github/workflows/ios.yml`: compila en Release sin firmar y pasa pruebas en simulador. `vercel.json` desactiva el despliegue de esta rama.
 - Simulado: las pruebas de pantalla usan un modelo fijo. Pendiente: calidad real del modelo de Apple en un iPhone compatible, firma y publicación.
+- El resultado enseña las páginas reales del PDF y se toca cada parte sobre ellas. Pictogramas Mulberry (CC BY-SA 4.0) con diccionario español, sin IA. ARASAAC se descarta porque su licencia no permite el uso comercial.
 - Sin cambios en la web, Supabase, Stripe ni modelos de pago.
 - Siguiente acción: ejecutar la app en un iPhone con Apple Intelligence y valorar fichas reales sin datos de alumnado.
 

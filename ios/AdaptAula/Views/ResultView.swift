@@ -5,6 +5,8 @@ struct ResultView: View {
     @State private var showOriginal = false
     @State private var editing: Block?
     @State private var pdf: SharedPDF?
+    @State private var picking: Block?
+    @State private var zoom = 1.0
 
     private var shown: Worksheet? { app.proposal?.result ?? app.sheet }
 
@@ -25,10 +27,12 @@ struct ResultView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Color.sun.opacity(0.6), in: .rect(cornerRadius: 12))
                         }
-                        SheetPaper(sheet: sheet, selected: app.selected, changed: app.proposal?.changed ?? []) { id in
+                        SheetPreview(sheet: sheet, selected: app.selected, changed: app.proposal?.changed ?? [], zoom: $zoom) { id in
                             guard app.proposal == nil, !app.isThinking else { return }
                             app.selected = app.selected == id ? nil : id
                         }
+                        Text("Así saldrá impresa. Toca una parte para cambiarla.").font(.footnote).foregroundStyle(Color.soft)
+                            .frame(maxWidth: .infinity)
                         details(sheet)
                     }
                 }
@@ -37,16 +41,22 @@ struct ResultView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .background { PastelBackground() }
-        .safeAreaInset(edge: .bottom) { if !showOriginal { AssistantBar(edit: { editing = $0 }) } }
+        .safeAreaInset(edge: .bottom) { if !showOriginal { AssistantBar(edit: { editing = $0 }, pick: { picking = $0 }) } }
         .navigationTitle("Tu ficha")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if !showOriginal {
+                    Button(zoom > 1 ? "Ver la página entera" : "Ampliar", systemImage: zoom > 1 ? "minus.magnifyingglass" : "plus.magnifyingglass") {
+                        withAnimation { zoom = zoom > 1 ? 1 : 1.8 }
+                    }
+                }
                 Button("Deshacer", systemImage: "arrow.uturn.backward") { app.undo() }.disabled(!app.canUndo)
                 Button("Compartir PDF", systemImage: "square.and.arrow.up") { share() }.disabled(app.proposal != nil || app.isThinking)
             }
         }
         .sheet(item: $editing) { block in BlockEditor(block: block) }
+        .sheet(item: $picking) { block in PictogramPicker(block: block) }
         .sheet(item: $pdf) { file in ShareSheet(url: file.url) }
         .onDisappear {
             app.cancelWork()
@@ -75,97 +85,6 @@ struct ResultView: View {
         }
         .foregroundStyle(Color.ink)
     }
-}
-
-/// La ficha en pantalla. Cada bloque se puede tocar.
-struct SheetPaper: View {
-    var sheet: Worksheet
-    var selected: UUID?
-    var changed: Set<UUID>
-    var tap: (UUID) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(sheet.title).font(.title2.weight(.heavy)).padding(.horizontal, 10).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
-            ForEach(Array(sheet.blocks.enumerated()), id: \.element.id) { index, block in
-                Button { tap(block.id) } label: {
-                    BlockView(block: block, layout: sheet.layout, step: step(index))
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(background(block), in: .rect(cornerRadius: 10))
-                        .overlay { if selected == block.id { RoundedRectangle(cornerRadius: 10).stroke(Color(hex: 0x6433E8), lineWidth: 2.5) } }
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Toca para cambiar esta parte")
-                .accessibilityAddTraits(selected == block.id ? .isSelected : [])
-                .accessibilityIdentifier("block-\(block.kind.rawValue)")
-            }
-        }
-        .foregroundStyle(Color.ink)
-        .padding(.vertical, 16)
-        .padding(.horizontal, 8)
-        .background(.white, in: .rect(cornerRadius: 10))
-        .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color.ink, lineWidth: 2) }
-    }
-
-    /// Misma numeración que en el PDF.
-    private func step(_ index: Int) -> Int {
-        sheet.blocks[...index].filter { $0.kind == .question || ($0.kind == .text && sheet.layout.numberedSteps) }.count
-    }
-
-    private func background(_ block: Block) -> Color {
-        if changed.contains(block.id) { return Color(hex: 0xE6DDFB) }
-        if block.needsReview { return Color.sun.opacity(0.45) }
-        return switch block.kind {
-        case .plan: Color(hex: 0xF1ECFD)
-        case .glossary: Color(hex: 0xE3F5F3)
-        case .example: Color(hex: 0xFFF3C9)
-        case .pause: Color.paper
-        case .text, .question: .clear
-        }
-    }
-}
-
-private struct BlockView: View {
-    var block: Block
-    var layout: SheetLayout
-    var step: Int
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let heading {
-                HStack {
-                    Text(heading).font(.subheadline.bold())
-                    Spacer()
-                    if layout.checkboxes, block.kind == .question || block.kind == .text {
-                        Label("Hecho", systemImage: "square").font(.footnote.weight(.semibold))
-                    }
-                }
-            }
-            Text(block.text).font(font(block.kind == .question ? .semibold : .regular)).tracking(layout.tracking).lineSpacing(layout.lineSpacing)
-            if let hint = block.hint { Text("Pista: \(hint)").font(font(.regular)).foregroundStyle(Color.soft) }
-            ForEach(block.options, id: \.self) { Label($0, systemImage: "square").font(font(.regular)) }
-            ForEach(0..<block.answerLines, id: \.self) { _ in
-                Rectangle().fill(Color(hex: 0x77757A)).frame(height: 1).padding(.top, 20)
-            }
-        }
-        .multilineTextAlignment(.leading)
-    }
-
-    private var heading: String? {
-        switch block.kind {
-        case .plan: "Qué voy a hacer"
-        case .glossary: "Palabras clave"
-        case .example: "Ejemplo"
-        case .question: layout.numberedSteps ? "Paso \(step). Contesta" : "Actividad \(step)"
-        case .text: layout.numberedSteps ? "Paso \(step). Lee" : nil
-        case .pause: nil
-        }
-    }
-
-    private func font(_ weight: Font.Weight) -> Font { .system(size: (layout.fontSize + 3) * scale, weight: weight) }
 }
 
 private struct OriginalPaper: View {
@@ -197,6 +116,7 @@ private struct AssistantBar: View {
     @State private var instruction = ""
     @FocusState private var isWriting: Bool
     var edit: (Block) -> Void
+    var pick: (Block) -> Void
 
     private var block: Block? { app.sheet?.blocks.first { $0.id == app.selected } }
 
@@ -213,23 +133,26 @@ private struct AssistantBar: View {
 
     private var compose: some View {
         Group {
-            HStack {
-                Text(block == nil ? "Cambiar toda la ficha" : "Cambiar esta parte").font(.subheadline.bold())
-                Spacer()
-                if block != nil { Button("Toda la ficha") { app.selected = nil }.font(.subheadline.weight(.semibold)).underline().frame(minHeight: 32) }
-                else { Text("Toca un trozo para cambiar solo eso").font(.footnote).foregroundStyle(Color.soft) }
+            // Sin nada elegido la barra ocupa lo mínimo, para que se vea la hoja.
+            if block != nil {
+                HStack {
+                    Text("Cambiar esta parte").font(.subheadline.bold())
+                    Spacer()
+                    Button("Toda la ficha") { app.selected = nil }.font(.subheadline.weight(.semibold)).underline().frame(minHeight: 32)
+                }
+                .padding(.horizontal, 20)
             }
-            .padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     if let block {
                         ForEach(BlockCommand.available(for: block.kind).filter { app.hasAI || !$0.needsAI }) { command in
                             Button(command.name) { app.ask(command, on: block.id) }
                         }
+                        Button("Pictogramas", systemImage: "photo") { pick(block) }
                         Button("Escribir a mano", systemImage: "pencil") { edit(block) }
                         Button("Quitar", systemImage: "trash") { app.remove(block.id) }
-                    } else {
-                        ForEach(SheetCommand.allCases.filter { app.hasAI || !$0.needsAI }) { command in
+                    } else if let sheet = app.sheet {
+                        ForEach(SheetCommand.available(for: sheet, hasAI: app.hasAI)) { command in
                             Button(command.name) { app.ask(command) }
                         }
                     }

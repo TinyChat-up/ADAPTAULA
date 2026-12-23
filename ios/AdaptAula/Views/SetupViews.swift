@@ -60,6 +60,14 @@ struct OptionsView: View {
                 MarkedTitle(before: "¿Qué ", marked: "necesita", after: "?", color: .lilac)
                 Text("Puedes elegir más de uno. No sale impreso en la ficha.").foregroundStyle(Color.soft).padding(.bottom, 6)
                 ForEach(Support.allCases) { support in card(support) }
+                Toggle(isOn: $app.pictograms) {
+                    Text("Con pictogramas").font(.headline)
+                    Text("Añade dibujos a las palabras conocidas. Podrás quitarlos o elegir otros.").font(.subheadline).foregroundStyle(Color.soft)
+                }
+                .tint(Color(hex: 0x6433E8))
+                .padding(16)
+                .background(.white, in: .rect(cornerRadius: 16))
+                .accessibilityIdentifier("pictograms")
                 Text("Nivel").font(.title3.bold()).padding(.top, 16).accessibilityAddTraits(.isHeader)
                 HStack {
                     Text("La ficha es de")
@@ -90,7 +98,7 @@ struct OptionsView: View {
         .safeAreaInset(edge: .bottom) {
             Button("Adaptar ficha") { app.adapt() }
                 .buttonStyle(PrimaryButton())
-                .disabled(app.supports.isEmpty && app.drop == 0)
+                .disabled(app.supports.isEmpty && app.drop == 0 && !app.pictograms)
                 .padding(.horizontal, 20)
                 .padding(.vertical, 8)
         }
@@ -102,7 +110,10 @@ struct OptionsView: View {
     private func card(_ support: Support) -> some View {
         let isOn = app.supports.contains(support)
         return Button {
-            if isOn { app.supports.remove(support) } else { app.supports.insert(support) }
+            if isOn { app.supports.remove(support) } else {
+                app.supports.insert(support)
+                if support == .autism || support == .easyRead { app.pictograms = true }
+            }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
@@ -190,6 +201,11 @@ struct AboutView: View {
                 Section("Sobre la IA") {
                     Text("Usa el modelo de Apple Intelligence de tu iPhone. Puede equivocarse: revisa siempre la ficha antes de repartirla.")
                     Text("AdaptAula no diagnostica ni decide medidas. Propone cambios y tú eliges.")
+                }
+                Section("Pictogramas") {
+                    Text("Son de Mulberry Symbols, © Steve Lee, con licencia Creative Commons BY-SA 4.0. Se han pasado a imagen y se les ha puesto nombre en español.")
+                    Link("mulberrysymbols.org", destination: URL(string: "https://mulberrysymbols.org")!)
+                    Link("Ver la licencia", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
                 }
                 Section { LabeledContent("Versión", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
             }

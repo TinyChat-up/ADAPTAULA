@@ -131,7 +131,72 @@ final class EngineTests: XCTestCase {
     }
 }
 
+final class PictogramTests: XCTestCase {
+    func testEveryPictogramHasItsImageAndEachWordHasOnePictogram() {
+        XCTAssertGreaterThan(PictogramLibrary.all.count, 300)
+        for picto in PictogramLibrary.all {
+            XCTAssertNotNil(PictogramLibrary.url(picto).flatMap { UIImage(contentsOfFile: $0.path) }, picto.name)
+        }
+        let words = PictogramLibrary.all.flatMap(\.words)
+        XCTAssertEqual(words.count, Set(words).count)
+    }
+
+    func testFindsWordsInOrderAndDoesNotGuess() {
+        XCTAssertEqual(PictogramLibrary.matches(in: "Lee el texto. Los perros beben agua. El perro corre."), ["leer", "perro", "beber", "agua", "correr"])
+        XCTAssertEqual(PictogramLibrary.matches(in: "Una democracia necesita leyes."), [])
+    }
+
+    func testAmbiguousWordsNeedContext() {
+        XCTAssertFalse(PictogramLibrary.matches(in: "Escribe en dos hojas.").contains("hojas"))
+        XCTAssertTrue(PictogramLibrary.matches(in: "Las hojas de la planta").contains("hojas"))
+    }
+
+    func testPictogramsFollowTheText() {
+        XCTAssertEqual(PictogramLibrary.updated(["perro", "sol"], from: "El perro come pan", to: "El gato come pan"), ["sol", "gato"])
+        XCTAssertEqual(PictogramLibrary.updated([], from: "El perro", to: "El gato"), [], "Si no había, no se añaden")
+    }
+
+    func testAddAndRemoveWithoutAI() async throws {
+        let engine = AdaptationEngine(model: nil)
+        let sheet = try await engine.adapt(Sample.text, supports: [.adhd], course: 4, drop: 0)
+        XCTAssertFalse(sheet.hasPictograms)
+        let added = try await engine.propose(.pictograms, on: sheet)
+        XCTAssertTrue(added.result.hasPictograms)
+        XCTAssertFalse(added.changed.isEmpty)
+        let removed = try await engine.propose(.noPictograms, on: added.result)
+        XCTAssertEqual(removed.result, sheet)
+    }
+
+    func testUnderstandsPictogramRequests() {
+        XCTAssertEqual(SheetCommand.match("ponle pictogramas"), .pictograms)
+        XCTAssertEqual(SheetCommand.match("Quita los pictogramas"), .noPictograms)
+        XCTAssertNil(SheetCommand.match("cambia los pictogramas"))
+    }
+}
+
 final class OutputTests: XCTestCase {
+    func testEveryBlockCanBeTouchedOnThePage() async throws {
+        let sheet = try await AdaptationEngine(model: ScriptedTextModel()).adapt(Sample.text, supports: Set(Support.allCases), course: 4, drop: 0, pictograms: true)
+        let document = PDFExporter.document(for: sheet)
+        XCTAssertEqual(Set(document.regions.map(\.block)), Set(sheet.blocks.map(\.id)))
+        let count = try XCTUnwrap(PDFDocument(data: document.data)?.pageCount)
+        for region in document.regions {
+            XCTAssertLessThan(region.page, count)
+            XCTAssertTrue(PDFExporter.page.contains(region.rect), "\(region.rect)")
+        }
+        // Dos bloques de la misma página no se pisan.
+        for (a, b) in zip(document.regions, document.regions.dropFirst()) where a.page == b.page {
+            XCTAssertLessThanOrEqual(a.rect.maxY, b.rect.minY + 8)
+        }
+    }
+
+    func testPictogramsPrintTheirNameAndCredit() async throws {
+        let sheet = try await AdaptationEngine(model: nil).adapt(Sample.text, supports: [], course: 0, drop: 0, pictograms: true)
+        let text = try XCTUnwrap(PDFDocument(data: PDFExporter.data(for: sheet))?.string)
+        XCTAssertTrue(text.contains("raíces"))
+        XCTAssertTrue(text.contains("Mulberry Symbols"))
+    }
+
     func testPDFNeverShowsDiagnosisOrLevel() async throws {
         let sheet = try await AdaptationEngine(model: ScriptedTextModel()).adapt(Sample.text, supports: Set(Support.allCases), course: 4, drop: 2)
         let text = try XCTUnwrap(PDFDocument(data: PDFExporter.data(for: sheet))?.string)
