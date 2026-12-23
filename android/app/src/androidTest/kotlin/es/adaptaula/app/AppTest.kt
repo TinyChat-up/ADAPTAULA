@@ -44,6 +44,7 @@ class FlowTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) {
+        rule.waitUntilDoesNotExist(hasTestTag("drawing"), 20_000)
         rule.waitForIdle()
         Thread.sleep(700)
         val image = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()

@@ -139,7 +139,7 @@ private fun share(context: Context, app: AppModel) {
     context.startActivity(Intent.createChooser(send, "Compartir PDF"))
 }
 
-private class Rendered(val pages: List<Bitmap>, val regions: List<Region>)
+private class Rendered(val sheet: Worksheet, val pages: List<Bitmap>, val regions: List<Region>)
 
 /** Las páginas reales del PDF. Encima de cada bloque hay un botón invisible para poder tocarlo. */
 @Composable
@@ -155,17 +155,19 @@ private fun SheetPreview(app: AppModel, sheet: Worksheet, zoom: Float) {
             Box(Modifier.fillMaxWidth().height(420.dp), Alignment.Center) { CircularProgressIndicator(color = Ink) }
             return@BoxWithConstraints
         }
+        // Mientras se dibuja el cambio se ve la hoja anterior, atenuada y sin marcar nada.
+        val isCurrent = result.sheet == sheet
         Column(Modifier.horizontalScroll(rememberScrollState(), enabled = zoom > 1), Arrangement.spacedBy(14.dp)) {
             result.pages.forEachIndexed { index, page ->
                 Box(Modifier.shadow(6.dp, RoundedCornerShape(3.dp)).background(Color.White).size(width, scale * PdfExporter.HEIGHT)) {
-                    Image(page.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                    Image(page.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, alpha = if (isCurrent) 1f else 0.4f)
                     result.regions.filter { it.page == index }.forEach { region ->
                         val block = sheet.blocks.firstOrNull { it.id == region.block } ?: return@forEach
                         val isSelected = app.selected == block.id
                         val shape = RoundedCornerShape(6.dp)
                         Box(
                             Modifier.offset(scale * region.rect.left, scale * region.rect.top).size(scale * region.rect.width(), scale * region.rect.height())
-                                .background(tint(block, app.proposal), shape)
+                                .background(if (isCurrent) tint(block, app.proposal) else Color.Transparent, shape)
                                 .border(if (isSelected) 2.5.dp else 0.dp, if (isSelected) Violet else Color.Transparent, shape)
                                 .clickable(enabled = app.proposal == null && !app.isThinking, onClickLabel = "Cambiar esta parte") { app.selected = if (isSelected) null else block.id }
                                 .semantics {
@@ -179,6 +181,7 @@ private fun SheetPreview(app: AppModel, sheet: Worksheet, zoom: Float) {
                 }
             }
         }
+        if (!isCurrent) CircularProgressIndicator(Modifier.align(Alignment.TopCenter).padding(top = 180.dp).testTag("drawing"), color = Ink)
     }
 }
 
@@ -208,7 +211,7 @@ private fun render(context: Context, exporter: PdfExporter, sheet: Worksheet): R
                 }
             }
         }
-        return Rendered(pages, regions)
+        return Rendered(sheet, pages, regions)
     } finally {
         file.delete()
     }
