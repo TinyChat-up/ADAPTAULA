@@ -1,5 +1,14 @@
 # Registro de desarrollo
 
+## 2026-12-23 · App de iPhone
+
+- Rama `claude/app-iphone` desde `main` (`af64210`). App nativa en `ios/`, independiente de la web: SwiftUI, Vision y Foundation Models, sin servidor ni dependencias. Decisiones y límites en [ios/README.md](../ios/README.md).
+- La app parte de apoyos por diagnóstico, a petición del responsable. Se pueden combinar, el modelo recibe la necesidad y no el diagnóstico, y el PDF no imprime ninguno de los dos.
+- CI nueva `.github/workflows/ios.yml`: compila en Release sin firmar y pasa pruebas en simulador. `vercel.json` desactiva el despliegue de esta rama.
+- Simulado: las pruebas de pantalla usan un modelo fijo. Pendiente: calidad real del modelo de Apple en un iPhone compatible, firma y publicación.
+- Sin cambios en la web, Supabase, Stripe ni modelos de pago.
+- Siguiente acción: ejecutar la app en un iPhone con Apple Intelligence y valorar fichas reales sin datos de alumnado.
+
 ## 2026-11-22 · Revisión de la PR #122 · Rediseño comprobable
 
 - Se retira la excepción para la resta. Los sinónimos y la separación en pasos pueden facilitar la lectura de la misma actividad, pero por sí solos no constituyen una recreación.

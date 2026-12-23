@@ -86,7 +86,7 @@ enum SheetParser {
     }
 
     private static func afterNumber(_ text: String) -> String? {
-        strip(#"^\s*\d{1,2}\s?[.)\-]+[ª.º]*\s+(?=\S)"#, from: text)
+        strip(#"^\s*\d{1,2}(?:[.)]-?|-)\s+(?=\S)"#, from: text)
     }
 
     private static func afterLetter(_ text: String) -> String? {

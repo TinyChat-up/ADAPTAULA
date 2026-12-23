@@ -30,6 +30,12 @@ final class ParserTests: XCTestCase {
         XCTAssertTrue(SheetParser.parse("Compras\nUn kilo cuesta\n3.50 euros en la tienda.").questions.isEmpty)
     }
 
+    func testOperationsAndCoursesAreNotNumberedQuestions() {
+        let sheet = SheetParser.parse("Restas\n24 - 7 =\n1.º de Primaria")
+        XCTAssertTrue(sheet.questions.isEmpty)
+        XCTAssertEqual(sheet.paragraphs, ["24 - 7 = 1.º de Primaria"])
+    }
+
     func testKeepsParagraphGapsFromTheScan() {
         let lines: [(String, CGRect)] = [("Uno", CGRect(x: 0, y: 0.9, width: 1, height: 0.02)), ("dos", CGRect(x: 0, y: 0.875, width: 1, height: 0.02)), ("Tres", CGRect(x: 0, y: 0.8, width: 1, height: 0.02))]
         XCTAssertEqual(TextReader.layOut(lines), "Uno\ndos\n\nTres")
