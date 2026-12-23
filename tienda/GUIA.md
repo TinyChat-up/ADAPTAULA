@@ -11,7 +11,7 @@ Hace falta un Mac con Apple Silicon (M1 o posterior), [Xcode 26](https://apps.ap
 3. Arriba, elige un simulador, como «iPhone 17», y pulsa ▶.
 4. En la app, pulsa «Descargar». Cuando termine, pulsa «Otras formas de empezar» y «Probar con un ejemplo».
 
-El simulador no tiene cámara: usa «Elegir foto de una ficha».
+El simulador no tiene cámara: usa «Elegir foto de una ficha». La primera adaptación puede tardar un par de minutos, porque la IA se prepara. Las siguientes van más rápido.
 
 ### En tu iPhone
 

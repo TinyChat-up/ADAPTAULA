@@ -1,22 +1,36 @@
 package es.adaptaula.app
 
 import android.app.ActivityManager
-import android.app.DownloadManager
 import android.content.Context
-import android.net.Uri
 import android.text.format.Formatter
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.edit
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import es.adaptaula.nucleo.Transfer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 data class ModelFile(val url: String, val size: Long, val sha256: String) {
     companion object {
@@ -38,14 +52,13 @@ sealed interface ModelStatus {
     data class Failed(val reason: String) : ModelStatus
 }
 
-/** Descarga la IA una sola vez con el gestor de descargas de Android, que sigue aunque se cierre la app y retoma los cortes. */
+/** Descarga la IA una sola vez. WorkManager la sigue aunque se cierre la app, y después de un corte continúa por donde iba. */
 class ModelDownload(private val context: Context, val model: ModelFile, private val scope: CoroutineScope) {
     private val folder = checkNotNull(context.getExternalFilesDir("modelo")) { "No hay almacenamiento" }
     private val partial = File(folder, "descarga.part")
     val file = File(folder, "gemma-4-E2B-it.litertlm")
 
-    private val manager = context.getSystemService(DownloadManager::class.java)
-    private val preferences = context.getSharedPreferences("descarga", Context.MODE_PRIVATE)
+    private val manager = WorkManager.getInstance(context)
     private val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
 
     var status by mutableStateOf<ModelStatus>(ModelStatus.Missing)
@@ -53,6 +66,7 @@ class ModelDownload(private val context: Context, val model: ModelFile, private 
     var progress by mutableDoubleStateOf(0.0)
         private set
 
+    // Siempre el de Gemma: las pruebas usan un archivo pequeño.
     val size: String get() = Formatter.formatShortFileSize(context, ModelFile.gemma.size)
 
     /** Google recomienda 8 GB en Android. Con 6 GB funciona, pero más lento. Los móviles declaran algo menos de lo que tienen. */
@@ -62,36 +76,37 @@ class ModelDownload(private val context: Context, val model: ModelFile, private 
         when {
             memory < 5_000_000_000 -> status = ModelStatus.Unsupported
             file.exists() -> status = ModelStatus.Ready
-            preferences.contains(ID) -> follow(preferences.getLong(ID, 0))
+            else -> scope.launch {
+                val works = manager.getWorkInfosForUniqueWorkFlow(WORK).first()
+                if (status == ModelStatus.Missing && works.any { !it.state.isFinished }) follow()
+            }
         }
     }
 
     fun start() {
         if (status != ModelStatus.Missing && status !is ModelStatus.Failed) return
         // El motor guarda además su propia caché.
-        val missing = model.size + model.size / 2 - folder.usableSpace
+        val missing = model.size + model.size / 2 - partial.length() - folder.usableSpace
         if (missing > 0) {
             status = ModelStatus.Failed("No hay sitio. Libera ${Formatter.formatShortFileSize(context, missing)} en el móvil y prueba otra vez.")
             return
         }
-        partial.delete()
-        progress = 0.0
-        val request = DownloadManager.Request(Uri.parse(model.url))
-            .setTitle("La IA de AdaptAula")
+        val request = OneTimeWorkRequestBuilder<DownloadWorker>()
+            .setInputData(workDataOf("url" to model.url, "size" to model.size, "sha256" to model.sha256, "partial" to partial.path, "file" to file.path))
             // Son 2,6 GB: nunca con datos móviles.
-            .setAllowedOverMetered(false)
-            .setAllowedOverRoaming(false)
-            .setDestinationUri(Uri.fromFile(partial))
-        val id = manager.enqueue(request)
-        preferences.edit { putLong(ID, id) }
-        follow(id)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build())
+            .setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS)
+            .build()
+        // Nunca dos a la vez sobre el mismo archivo.
+        manager.enqueueUniqueWork(WORK, ExistingWorkPolicy.REPLACE, request)
+        follow(request.id)
     }
 
     fun cancel() {
         if (status != ModelStatus.Downloading) return
-        manager.remove(preferences.getLong(ID, 0))
-        forget()
         status = ModelStatus.Missing
+        manager.cancelUniqueWork(WORK)
+        partial.delete()
     }
 
     fun remove() {
@@ -100,48 +115,31 @@ class ModelDownload(private val context: Context, val model: ModelFile, private 
         status = ModelStatus.Missing
     }
 
-    private fun forget() {
-        preferences.edit { remove(ID) }
-    }
-
-    private fun follow(id: Long) {
+    private fun follow(id: UUID? = null) {
         status = ModelStatus.Downloading
+        progress = 0.0
         scope.launch {
-            while (status == ModelStatus.Downloading) {
-                val state = withContext(Dispatchers.IO) { read(id) }
-                if (status != ModelStatus.Downloading) return@launch
-                when (state?.first) {
-                    DownloadManager.STATUS_SUCCESSFUL -> return@launch check()
-                    null, DownloadManager.STATUS_FAILED -> {
-                        manager.remove(id)
-                        forget()
-                        status = ModelStatus.Failed("La descarga ha fallado. Prueba otra vez.")
+            while (status == ModelStatus.Downloading || status == ModelStatus.Checking) {
+                val work = manager.getWorkInfosForUniqueWorkFlow(WORK).first().lastOrNull { id == null || it.id == id }
+                val done = withContext(Dispatchers.IO) { partial.length() }
+                // Puede haberse cancelado mientras tanto.
+                if (status != ModelStatus.Downloading && status != ModelStatus.Checking) return@launch
+                when (work?.state) {
+                    WorkInfo.State.SUCCEEDED -> status = ModelStatus.Ready
+                    WorkInfo.State.FAILED -> status = ModelStatus.Failed("La descarga ha fallado. Prueba otra vez.")
+                    WorkInfo.State.CANCELLED -> status = ModelStatus.Missing
+                    else -> {
+                        progress = done / model.size.toDouble()
+                        status = if (done >= model.size) ModelStatus.Checking else ModelStatus.Downloading
                     }
-                    // El gestor de Android a veces informa de menos de lo que ya tenía.
-                    else -> progress = maxOf(progress, state.second)
                 }
                 delay(700)
             }
         }
     }
 
-    /** Estado y parte descargada. `null` si el usuario la ha borrado desde el aviso de Android. */
-    private fun read(id: Long): Pair<Int, Double>? = manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
-        if (!cursor.moveToFirst()) return null
-        val done = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-        cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) to done.coerceAtLeast(0) / model.size.toDouble()
-    }
-
-    private suspend fun check() {
-        status = ModelStatus.Checking
-        val isRight = withContext(Dispatchers.IO) { matches(partial, model) && partial.renameTo(file) }
-        forget()
-        if (!isRight) partial.delete()
-        status = if (isRight) ModelStatus.Ready else ModelStatus.Failed("El archivo ha llegado incompleto. Prueba otra vez.")
-    }
-
     companion object {
-        private const val ID = "id"
+        private const val WORK = "modelo"
 
         fun matches(file: File, model: ModelFile): Boolean {
             if (file.length() != model.size) return false
@@ -156,5 +154,31 @@ class ModelDownload(private val context: Context, val model: ModelFile, private 
             }
             return digest.digest().joinToString("") { "%02x".format(it) } == model.sha256
         }
+    }
+}
+
+/** Android para cada tarea a los 10 minutos como mucho. La siguiente continúa lo que falta. */
+class DownloadWorker(context: Context, parameters: WorkerParameters) : CoroutineWorker(context, parameters) {
+    // Una tarea parada puede tardar en soltar el archivo: la siguiente espera.
+    override suspend fun doWork(): Result = turn.withLock { withContext(Dispatchers.IO) { download() } }
+
+    private fun download(): Result {
+        val model = ModelFile(inputData.getString("url")!!, inputData.getLong("size", 0), inputData.getString("sha256")!!)
+        val partial = File(inputData.getString("partial")!!)
+        try {
+            Transfer.fetch(model.url, partial, model.size) { !isStopped }
+        } catch (_: IOException) {
+            return Result.retry()
+        } catch (_: Transfer.NotFound) {
+            return Result.failure()
+        }
+        if (!ModelDownload.matches(partial, model)) {
+            partial.delete()
+            return Result.failure()
+        }
+        return if (!isStopped && partial.renameTo(File(inputData.getString("file")!!))) Result.success() else Result.failure()
+    }
+    private companion object {
+        val turn = Mutex()
     }
 }

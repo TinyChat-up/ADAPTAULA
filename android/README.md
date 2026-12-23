@@ -20,7 +20,7 @@ Para probarla: abrir la carpeta `android/` en Android Studio y ejecutar en un m�
 - Los pictogramas y su diccionario se toman de `ios/AdaptAula/Pictogramas`, para no tener dos copias. Se aplica la misma licencia CC BY-SA 4.0.
 - Las reglas de `nucleo/` son una traducción de `ios/AdaptAula/Model` y `ios/AdaptAula/AI`. **Un cambio en una hay que hacerlo en la otra.** Una prueba falla si las peticiones a la IA dejan de ser iguales.
 - La foto se lee con ML Kit, que envía a Google datos técnicos de uso, nunca la imagen ni el texto. Hay que declararlo en la ficha de Google Play.
-- La descarga usa el gestor de Android: sigue con la app cerrada y retoma los cortes.
+- La descarga usa WorkManager y `Transfer`: sigue con la app cerrada y retoma los cortes. El gestor de descargas de Android se descartó porque entregó mal el archivo en una de tres pruebas.
 
 ```bash
 ./gradlew :nucleo:test            # reglas, sin móvil

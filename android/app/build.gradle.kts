@@ -42,6 +42,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.core)
     implementation(libs.coroutines.play.services)
+    implementation(libs.work)
     implementation(libs.litertlm)
     implementation(libs.text.recognition)
     implementation(libs.document.scanner)

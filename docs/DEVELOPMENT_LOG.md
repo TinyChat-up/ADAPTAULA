@@ -11,7 +11,7 @@
 - TEL, pictogramas de instrucciones y contenidos por ciclo del currículo de Primaria (`Curriculum`). Las cifras de los problemas no se bajan solas: se avisa.
 - El responsable elige Gemma 4 E2B como única IA en iPhone y Android. Sustituye a Foundation Models: `GemmaTextModel` con LiteRT-LM 0.21.0 y `ModelDownload`, que baja el modelo (2,6 GB, solo wifi, versión fija, SHA-256) la primera vez.
 - App de Android nueva en `android/`: Kotlin y Compose, con las mismas reglas, peticiones y pictogramas. CI en `.github/workflows/android.yml`. Decisiones en [android/README.md](../android/README.md).
-- Probado con Gemma de verdad en un emulador de Android: descarga completa con SHA-256 y dos fichas adaptadas en 26 y 28 s. Un enunciado perdió precisión («elementos necesarios» pasó a «cosas importantes»). Se repite con `[gemma]` en el mensaje del commit. Sin validar: un móvil real (memoria, tiempo y calidad).
+- Probado con Gemma de verdad en un emulador de Android y en un simulador de iPhone: descarga completa con SHA-256 y dos fichas adaptadas en cada uno. En Android, 26 y 28 s; en iPhone, 131 s la primera, con la carga, y 14 s la segunda. Un enunciado cambiaba lo que se pide («elementos necesarios» pasó a «cosas importantes»): ahora se descarta, se reintenta una vez y, si falla, queda el original. Se repite con `[gemma]` en el mensaje del commit. Sin validar: un móvil real (memoria, tiempo y calidad).
 - Las dos apps se copian al repositorio privado `adaptaula-app`, a petición del responsable. Textos de tiendas, privacidad y guía en `tienda/`.
 - Sin cambios en la web, Supabase, Stripe ni modelos de pago.
 - Siguiente acción: instalar la app en un móvil real, descargar Gemma y valorar fichas reales sin datos de alumnado.
