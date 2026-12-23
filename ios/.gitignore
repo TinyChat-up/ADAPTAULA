@@ -1,0 +1,5 @@
+build/
+*.xcresult
+capturas/
+xcuserdata/
+.DS_Store

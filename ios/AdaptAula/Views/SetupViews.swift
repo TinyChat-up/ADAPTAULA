@@ -1,0 +1,201 @@
+import SwiftUI
+
+struct ReviewView: View {
+    @Environment(AppModel.self) private var app
+    @State private var names: [String] = []
+    @FocusState private var isEditing: Bool
+
+    var body: some View {
+        @Bindable var app = app
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                MarkedTitle(before: "¿Se ha leído ", marked: "bien", after: "?", color: .sun)
+                Text("Toca el texto para corregirlo. Pon un número delante de cada actividad.").foregroundStyle(Color.soft)
+                if !names.isEmpty {
+                    Label("Aparecen nombres: \(names.prefix(4).joined(separator: ", ")). Si alguno es de un alumno, bórralo.", systemImage: "person.crop.circle.badge.exclamationmark")
+                        .font(.subheadline)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.sun.opacity(0.6), in: .rect(cornerRadius: 12))
+                }
+                TextField("Escribe o pega aquí la ficha", text: $app.text, axis: .vertical)
+                    .focused($isEditing)
+                    .lineSpacing(4)
+                    .frame(maxWidth: .infinity, minHeight: 260, alignment: .topLeading)
+                    .padding(16)
+                    .background(Color.paper, in: .rect(cornerRadius: 10))
+                    .overlay { RoundedRectangle(cornerRadius: 10).stroke(Color.ink, lineWidth: 2) }
+                    .accessibilityIdentifier("sheetText")
+            }
+            .padding(20)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .background { PastelBackground() }
+        .safeAreaInset(edge: .bottom) {
+            Button("Está bien, seguir") {
+                isEditing = false
+                app.path.append(.options)
+            }
+            .buttonStyle(PrimaryButton())
+            .disabled(app.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+        }
+        .navigationTitle("Paso 1 de 2")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: app.text) {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { names = SheetParser.personNames(in: app.text) }
+        }
+    }
+}
+
+struct OptionsView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                MarkedTitle(before: "¿Qué ", marked: "necesita", after: "?", color: .lilac)
+                Text("Puedes elegir más de uno. No sale impreso en la ficha.").foregroundStyle(Color.soft).padding(.bottom, 6)
+                ForEach(Support.allCases) { support in card(support) }
+                Text("Nivel").font(.title3.bold()).padding(.top, 16).accessibilityAddTraits(.isHeader)
+                HStack {
+                    Text("La ficha es de")
+                    Spacer()
+                    Picker("Curso de la ficha", selection: $app.course) {
+                        ForEach(Course.all.indices, id: \.self) { Text(Course.all[$0]).tag($0) }
+                    }
+                }
+                if app.hasAI {
+                    Picker("Nivel del contenido", selection: $app.drop) {
+                        Text("Su curso").tag(0)
+                        ForEach(1...3, id: \.self) { drop in
+                            if app.course >= drop { Text("−\(drop)").tag(drop).accessibilityLabel("\(drop) cursos menos") }
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    Text(app.drop == 0 ? "Solo cambia la forma de presentarla. El objetivo es el mismo."
+                         : "Baja el contenido a \(Course.all[Course.lowered(app.course, by: app.drop)]). Hazlo solo si lo marca su ACI.")
+                        .font(.subheadline).foregroundStyle(Color.soft)
+                } else {
+                    BasicModeNote()
+                }
+            }
+            .padding(20)
+            .foregroundStyle(Color.ink)
+        }
+        .background { PastelBackground() }
+        .safeAreaInset(edge: .bottom) {
+            Button("Adaptar ficha") { app.adapt() }
+                .buttonStyle(PrimaryButton())
+                .disabled(app.supports.isEmpty && app.drop == 0)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+        }
+        .navigationTitle("Paso 2 de 2")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: app.course) { _, course in app.drop = min(app.drop, course) }
+    }
+
+    private func card(_ support: Support) -> some View {
+        let isOn = app.supports.contains(support)
+        return Button {
+            if isOn { app.supports.remove(support) } else { app.supports.insert(support) }
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(support.name).font(.title3.bold())
+                    Text(support.detail).font(.subheadline)
+                }
+                Spacer()
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.title2)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(16)
+            .background(support.color, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(Color.ink, lineWidth: isOn ? 2.5 : 0) }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Explica por qué no hay IA, sin dejar la app inútil.
+struct BasicModeNote: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.headline)
+            Text(detail).font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.paper, in: .rect(cornerRadius: 12))
+    }
+
+    private var title: String {
+        switch AppleTextModel.status {
+        case .notEnabled: "Activa Apple Intelligence"
+        case .downloading: "La IA se está descargando"
+        default: "Adaptación básica"
+        }
+    }
+
+    private var detail: String {
+        let basic = "Mientras tanto, la app cambia la letra, separa las frases y ordena los pasos, con las palabras del original."
+        return switch AppleTextModel.status {
+        case .notEnabled: "Está en Ajustes, Apple Intelligence y Siri. " + basic
+        case .downloading: "Tu iPhone la está preparando. Vuelve a probar en un rato. " + basic
+        default: "Este iPhone no tiene Apple Intelligence en español. La app cambia la letra, separa las frases y ordena los pasos, con las palabras del original."
+        }
+    }
+}
+
+struct WorkingView: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Spacer()
+            MarkedTitle(before: "Adaptando ", marked: "la ficha", color: .teal)
+            ProgressView(value: app.progress).tint(Color.ink).scaleEffect(y: 2)
+            Text("Se hace en tu iPhone, sin conexión.").foregroundStyle(Color.soft)
+            Spacer()
+            Button("Cancelar") {
+                app.cancelWork()
+                app.path = [.review, .options]
+            }
+            .buttonStyle(SecondaryButton())
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background { PastelBackground() }
+        .navigationBarBackButtonHidden()
+    }
+}
+
+struct AboutView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Privacidad") {
+                    Text("La foto se lee y se adapta dentro del iPhone. AdaptAula no tiene servidor, no pide cuenta y no recoge datos.")
+                    Text("Las fichas se guardan solo en este iPhone. Para borrar una, mantenla pulsada en la pantalla de inicio.")
+                    Text("No escribas nombres de alumnos. La app quita las líneas de nombre y fecha, y avisa si encuentra otros.")
+                }
+                Section("Sobre la IA") {
+                    Text("Usa el modelo de Apple Intelligence de tu iPhone. Puede equivocarse: revisa siempre la ficha antes de repartirla.")
+                    Text("AdaptAula no diagnostica ni decide medidas. Propone cambios y tú eliges.")
+                }
+                Section { LabeledContent("Versión", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
+            }
+            .navigationTitle("AdaptAula")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { dismiss() } } }
+        }
+    }
+}
