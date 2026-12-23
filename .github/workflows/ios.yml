@@ -27,11 +27,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # Descargar LiteRT-LM tarda varios minutos.
+      - uses: actions/cache@v4
+        with:
+          path: ios/paquetes
+          key: paquetes-${{ hashFiles('ios/AdaptAula.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - working-directory: ios
         run: |
           set -o pipefail
           xcodebuild -version
-          xcodebuild -project AdaptAula.xcodeproj -scheme AdaptAula -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning:|BUILD" | sort -u
+          xcodebuild -project AdaptAula.xcodeproj -scheme AdaptAula -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build -clonedSourcePackagesDirPath paquetes CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning:|BUILD" | sort -u
 
   pruebas:
     name: Pruebas (${{ matrix.grupo }})
@@ -44,13 +49,18 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # Descargar LiteRT-LM tarda varios minutos.
+      - uses: actions/cache@v4
+        with:
+          path: ios/paquetes
+          key: paquetes-${{ hashFiles('ios/AdaptAula.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Pruebas en simulador
         working-directory: ios
         run: |
           set -o pipefail
           DEVICE=$(xcrun simctl list devices available | grep -oE 'iPhone 17[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}' | head -1)
           xcrun simctl boot "$DEVICE" || true
-          xcodebuild -project AdaptAula.xcodeproj -scheme AdaptAula -destination "id=$DEVICE" -derivedDataPath build -resultBundlePath pruebas.xcresult -only-testing:${{ matrix.grupo }} -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 test 2>&1 | grep -E "error:|Test Case.*(passed|failed)|Executed|TEST|crash"
+          xcodebuild -project AdaptAula.xcodeproj -scheme AdaptAula -destination "id=$DEVICE" -derivedDataPath build -clonedSourcePackagesDirPath paquetes -resultBundlePath pruebas.xcresult -only-testing:${{ matrix.grupo }} -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance 600 test 2>&1 | grep -E "error:|Test Case.*(passed|failed)|Executed|TEST|crash"
       - name: Capturas
         if: always()
         working-directory: ios

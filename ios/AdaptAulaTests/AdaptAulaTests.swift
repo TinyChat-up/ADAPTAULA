@@ -364,14 +364,14 @@ final class OutputTests: XCTestCase {
 @MainActor
 final class DownloadTests: XCTestCase {
     private let data = Data("modelo de prueba".utf8)
-    private let hash = "2e436303089640d3f1df51a72a7b4b7d7e6620c2dd066dbce7d63b74ca5a9a67"
+    private let expected = "2e436303089640d3f1df51a72a7b4b7d7e6620c2dd066dbce7d63b74ca5a9a67"
 
     private func download(sha256: String? = nil, size: Int64? = nil, isSupported: Bool = true) throws -> ModelDownload {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let source = folder.appending(path: "origen")
         try data.write(to: source)
-        let model = ModelFile(url: source, size: size ?? Int64(data.count), sha256: sha256 ?? hash)
+        let model = ModelFile(url: source, size: size ?? Int64(data.count), sha256: sha256 ?? expected)
         return ModelDownload(model: model, folder: folder, isSupported: isSupported, configuration: .default)
     }
 
