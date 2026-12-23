@@ -17,8 +17,9 @@ concurrency:
 
 jobs:
   pruebas:
-    runs-on: macos-26
-    timeout-minutes: 40
+    # Los Mac Intel tienen el mismo Xcode y menos cola que los Apple Silicon (el 23-12-2026 no se asignaba ninguno).
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: ios
