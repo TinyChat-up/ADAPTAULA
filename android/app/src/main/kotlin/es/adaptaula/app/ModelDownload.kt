@@ -117,7 +117,8 @@ class ModelDownload(private val context: Context, val model: ModelFile, private 
                         forget()
                         status = ModelStatus.Failed("La descarga ha fallado. Prueba otra vez.")
                     }
-                    else -> progress = state.second
+                    // El gestor de Android a veces informa de menos de lo que ya tenía.
+                    else -> progress = maxOf(progress, state.second)
                 }
                 delay(700)
             }

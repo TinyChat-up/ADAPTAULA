@@ -29,5 +29,5 @@ Para probarla: abrir la carpeta `android/` en Android Studio y ejecutar en un m�
 
 ## Pendiente antes de publicar
 
-- Probar en móviles reales: calidad, memoria y tiempo con Gemma cargada. En el emulador se usa un modelo fijo.
+- Probar en móviles reales: calidad, memoria y tiempo con Gemma cargada. `GemmaTest` la prueba en un emulador, que no sirve para medir el tiempo de un móvil.
 - Cuenta de Google Play, firma, política de privacidad y declaración de datos.

@@ -1,6 +1,6 @@
 # AdaptAula para iPhone
 
-App nativa en SwiftUI. Lee una ficha con la cámara, la adapta con Gemma 4 dentro del iPhone y crea un PDF. No tiene servidor, cuentas ni claves. Es independiente de la web de este repositorio. La de Android está en [`android/`](../android/README.md) y usa las mismas reglas, peticiones y pictogramas.
+App nativa en SwiftUI. Lee una ficha con la cámara, la adapta con Gemma 4 dentro del iPhone y crea un PDF. No tiene servidor, cuentas ni claves. La de Android está en [`android/`](../android/README.md) y usa las mismas reglas, peticiones y pictogramas.
 
 ## Requisitos
 
@@ -44,7 +44,7 @@ Son de [Mulberry Symbols](https://mulberrysymbols.org), © 2018-2026 Steve Lee, 
 
 ## Pendiente antes de publicar
 
-- Probar la calidad de las adaptaciones con fichas reales en un iPhone, y medir memoria y tiempo con Gemma cargada. Las pruebas automáticas no usan el modelo real.
+- Probar la calidad de las adaptaciones con fichas reales en un iPhone, y medir memoria y tiempo con Gemma cargada. Solo `GemmaTests` usa el modelo real, y en un simulador.
 - Dirección web de la política de privacidad y de soporte, para App Store Connect.
 - Cuenta de desarrollador de Apple y firma.
 - Anuncios y compra para quitarlos: no están. Cambiarían la declaración de privacidad.
