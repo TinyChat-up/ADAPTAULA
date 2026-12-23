@@ -178,6 +178,7 @@ class DownloadWorker(context: Context, parameters: WorkerParameters) : Coroutine
         }
         return if (!isStopped && partial.renameTo(File(inputData.getString("file")!!))) Result.success() else Result.failure()
     }
+
     private companion object {
         val turn = Mutex()
     }
