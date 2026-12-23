@@ -14,7 +14,7 @@ struct ModelDownloadView: View {
                 }
                 Text("Es Gemma 4, una IA abierta de Google. Reescribe las fichas dentro de tu iPhone y después funciona sin internet.")
                 VStack(alignment: .leading, spacing: 14) {
-                    Label("Ocupa \(download.model.size.formatted(.byteCount(style: .file)))", systemImage: "internaldrive")
+                    Label("Ocupa \(ModelFile.gemma.size.formatted(.byteCount(style: .file)))", systemImage: "internaldrive")
                     Label("Se descarga solo con wifi", systemImage: "wifi")
                     Label("Tus fichas no salen del iPhone", systemImage: "lock")
                 }

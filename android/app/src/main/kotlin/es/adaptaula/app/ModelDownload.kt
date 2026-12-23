@@ -53,7 +53,7 @@ class ModelDownload(private val context: Context, val model: ModelFile, private 
     var progress by mutableDoubleStateOf(0.0)
         private set
 
-    val size: String get() = Formatter.formatShortFileSize(context, model.size)
+    val size: String get() = Formatter.formatShortFileSize(context, ModelFile.gemma.size)
 
     /** Google recomienda 8 GB en Android. Con 6 GB funciona, pero más lento. Los móviles declaran algo menos de lo que tienen. */
     val isTight get() = memory < 7_000_000_000

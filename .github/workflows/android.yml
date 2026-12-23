@@ -51,11 +51,14 @@ jobs:
         run: |
           set -o pipefail
           export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          # avdmanager y emulator no guardan los móviles en la misma carpeta si no se les dice.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           image="system-images;android-35;google_apis;x86_64"
           (yes || true) | sdkmanager --install "$image" emulator > /dev/null
           echo no | avdmanager create avd -n movil -k "$image" -d pixel_7 > /dev/null
           emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -memory 3072 -gpu swiftshader_indirect > /tmp/emulador.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'
+          timeout 240 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { cat /tmp/emulador.log; exit 1; }
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $scale 0; done
           adb install -r app/build/outputs/apk/debug/app-debug.apk
           adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

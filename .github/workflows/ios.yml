@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Los Mac Intel tienen el mismo Xcode y menos cola que los Apple Silicon (el 23-12-2026 no se asignaba ninguno).
+  # Los Mac Intel tienen el mismo Xcode y menos cola que los Apple Silicon.
   version:
     name: Versión de App Store (sin firmar)
     runs-on: macos-26-intel

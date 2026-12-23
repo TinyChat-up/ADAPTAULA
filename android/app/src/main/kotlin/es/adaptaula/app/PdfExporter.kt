@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import android.graphics.text.LineBreaker
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -199,7 +200,7 @@ class PdfExporter(private val assets: AssetManager, private val pageFile: (Strin
 
         private fun lay(string: String, width: Float, paint: TextPaint): StaticLayout =
             StaticLayout.Builder.obtain(string, 0, string.length, paint, width.toInt()).setLineSpacing(spacing, 1f).setIncludePad(false)
-                .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+                .setBreakStrategy(LineBreaker.BREAK_STRATEGY_SIMPLE).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
 
         private fun place(text: StaticLayout, x: Float, y: Float) {
             canvas.save()
