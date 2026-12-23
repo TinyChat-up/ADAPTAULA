@@ -5,7 +5,9 @@ plugins {
 
 android {
     namespace = "es.adaptaula.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "es.adaptaula.app"
@@ -19,7 +21,7 @@ android {
     }
 
     // Los pictogramas son los mismos de la app de iPhone.
-    sourceSets["main"].assets.srcDirs("../../ios/AdaptAula/Pictogramas")
+    sourceSets["main"].assets.directories.add("../../ios/AdaptAula/Pictogramas")
 
     buildFeatures {
         compose = true
