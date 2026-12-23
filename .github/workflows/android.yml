@@ -79,9 +79,9 @@ jobs:
           from PIL import Image
           for path in sorted(pathlib.Path("/tmp/capturas").glob("*.png")):
               image = Image.open(path).convert("RGB")
-              image.thumbnail((1100, 1100))
+              image.thumbnail((2400, 2400))
               data = io.BytesIO()
-              image.save(data, "JPEG", quality=60)
+              image.save(data, "JPEG", quality=82)
               print("CAPTURA", path.stem, base64.b64encode(data.getvalue()).decode())
           PY
 
