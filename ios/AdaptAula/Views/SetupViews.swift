@@ -74,7 +74,7 @@ struct OptionsView: View {
                             .font(.subheadline).foregroundStyle(Color.soft)
                     }
                 } else if !app.hasAI {
-                    BasicModeNote().padding(.top, 8)
+                    ModelNote().padding(.top, 8)
                 }
                 Text("¿Qué necesita?").font(.title3.bold()).padding(.top, 12).accessibilityAddTraits(.isHeader)
                 Text("Elige uno o varios. No sale impreso en la ficha.").font(.subheadline).foregroundStyle(Color.soft)
@@ -158,36 +158,6 @@ struct OptionsView: View {
     }
 }
 
-/// Explica por qué no hay IA, sin dejar la app inútil.
-struct BasicModeNote: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.headline)
-            Text(detail).font(.subheadline)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(Color.paper, in: .rect(cornerRadius: 12))
-    }
-
-    private var title: String {
-        switch AppleTextModel.status {
-        case .notEnabled: "Activa Apple Intelligence"
-        case .downloading: "La IA se está descargando"
-        default: "Adaptación básica"
-        }
-    }
-
-    private var detail: String {
-        let basic = "Mientras tanto, la app cambia la letra, separa las frases y ordena los pasos, con las palabras del original."
-        return switch AppleTextModel.status {
-        case .notEnabled: "Está en Ajustes, Apple Intelligence y Siri. " + basic
-        case .downloading: "Tu iPhone la está preparando. Vuelve a probar en un rato. " + basic
-        default: "Este iPhone no tiene Apple Intelligence en español. La app cambia la letra, separa las frases y ordena los pasos, con las palabras del original."
-        }
-    }
-}
-
 struct WorkingView: View {
     @Environment(AppModel.self) private var app
 
@@ -196,7 +166,9 @@ struct WorkingView: View {
             Spacer()
             MarkedTitle(before: "Adaptando ", marked: "la ficha", color: .teal)
             ProgressView(value: app.progress).tint(Color.ink).scaleEffect(y: 2)
-            Text("Se hace en tu iPhone, sin conexión.").foregroundStyle(Color.soft)
+            Text("Se hace dentro de tu iPhone. La primera ficha tarda un poco más. No salgas de la app mientras tanto.")
+                .multilineTextAlignment(.center)
+                .foregroundStyle(Color.soft)
             Spacer()
             Button("Cancelar") {
                 app.cancelWork()
@@ -208,11 +180,15 @@ struct WorkingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { PastelBackground() }
         .navigationBarBackButtonHidden()
+        // Si se apaga la pantalla, iOS quita la gráfica a la app y la IA se para.
+        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 }
 
 struct AboutView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(ModelDownload.self) private var download
 
     var body: some View {
         NavigationStack {
@@ -223,8 +199,19 @@ struct AboutView: View {
                     Text("No escribas nombres de alumnos. La app quita las líneas de nombre y fecha, y avisa si encuentra otros.")
                 }
                 Section("Sobre la IA") {
-                    Text("Usa el modelo de Apple Intelligence de tu iPhone. Puede equivocarse: revisa siempre la ficha antes de repartirla.")
+                    Text("Usa Gemma 4, de Google, dentro de tu iPhone. Puede equivocarse: revisa siempre la ficha antes de repartirla.")
                     Text("AdaptAula no diagnostica ni decide medidas. Propone cambios y tú eliges.")
+                    Text("La IA se descarga una vez de Hugging Face. Esa web recibe la petición de descarga, como cualquier otra, pero nunca tus fichas. Gemma 4 y el motor LiteRT-LM tienen licencia Apache 2.0.")
+                    Link("Gemma 4 en Hugging Face", destination: URL(string: "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm")!)
+                    Link("Licencia Apache 2.0", destination: URL(string: "https://www.apache.org/licenses/LICENSE-2.0")!)
+                    if download.status == .ready {
+                        Button("Borrar la IA y liberar \(download.model.size.formatted(.byteCount(style: .file)))", role: .destructive) {
+                            Task {
+                                await GemmaTextModel.shared.unload()
+                                download.remove()
+                            }
+                        }
+                    }
                 }
                 Section("Pictogramas") {
                     Text("Son de Mulberry Symbols, © Steve Lee, con licencia Creative Commons BY-SA 4.0. Se han pasado a imagen y se les ha puesto nombre en español. Los de instrucciones, como rodear o unir, son nuestros.")

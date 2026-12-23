@@ -8,6 +8,9 @@ struct HomeView: View {
     @State private var showPhotos = false
     @State private var showFiles = false
     @State private var showAbout = false
+    @State private var showDownload = false
+    @AppStorage("downloadOffered") private var downloadOffered = false
+    @Environment(ModelDownload.self) private var download
     @State private var photos: [PhotosPickerItem] = []
 
     var body: some View {
@@ -27,6 +30,7 @@ struct HomeView: View {
                         .multilineTextAlignment(.center)
                         .padding(.top, 10)
                     actions.padding(.top, 22)
+                    if download.status != .unsupported { ModelNote().padding(.top, 14) }
                     Label("Nada sale de tu iPhone", systemImage: "lock")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Color.soft)
@@ -71,6 +75,11 @@ struct HomeView: View {
             if case .success(let url) = result { app.read { try await TextReader.read(pdf: url) } }
         }
         .sheet(isPresented: $showAbout) { AboutView() }
+        .sheet(isPresented: $showDownload) { ModelDownloadView() }
+        .onAppear {
+            if download.status == .missing, !downloadOffered { showDownload = true }
+            downloadOffered = true
+        }
         .alert("AdaptAula", isPresented: Binding(get: { app.message != nil }, set: { if !$0 { app.message = nil } })) {
             Button("Vale", role: .cancel) {}
         } message: {

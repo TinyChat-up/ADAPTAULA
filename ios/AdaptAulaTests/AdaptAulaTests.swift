@@ -361,6 +361,57 @@ final class OutputTests: XCTestCase {
     }
 }
 
+@MainActor
+final class DownloadTests: XCTestCase {
+    private let data = Data("modelo de prueba".utf8)
+    private let hash = "2e436303089640d3f1df51a72a7b4b7d7e6620c2dd066dbce7d63b74ca5a9a67"
+
+    private func download(sha256: String? = nil, size: Int64? = nil, isSupported: Bool = true) throws -> ModelDownload {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let source = folder.appending(path: "origen")
+        try data.write(to: source)
+        let model = ModelFile(url: source, size: size ?? Int64(data.count), sha256: sha256 ?? hash)
+        return ModelDownload(model: model, folder: folder, isSupported: isSupported, configuration: .default)
+    }
+
+    private func wait(for download: ModelDownload) async throws {
+        for _ in 0..<100 where download.status == .downloading || download.status == .checking { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    func testDownloadsChecksAndRemoves() async throws {
+        let download = try download()
+        XCTAssertEqual(download.status, .missing)
+        download.start()
+        try await wait(for: download)
+        XCTAssertEqual(download.status, .ready)
+        XCTAssertEqual(try Data(contentsOf: download.file), data)
+        XCTAssertEqual(try download.file.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+        download.remove()
+        XCTAssertEqual(download.status, .missing)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: download.file.path))
+    }
+
+    func testRejectsAChangedFile() async throws {
+        for download in [try download(sha256: String(repeating: "0", count: 64)), try download(size: 3)] {
+            download.start()
+            try await wait(for: download)
+            guard case .failed = download.status else { return XCTFail("\(download.status)") }
+            XCTAssertFalse(FileManager.default.fileExists(atPath: download.file.path))
+        }
+    }
+
+    func testDoesNotStartWithoutSpaceOrMemory() throws {
+        let full = try download(size: Int64.max / 4)
+        full.start()
+        guard case .failed(let reason) = full.status else { return XCTFail("\(full.status)") }
+        XCTAssertTrue(reason.contains("Libera"))
+        let old = try download(isSupported: false)
+        old.start()
+        XCTAssertEqual(old.status, .unsupported)
+    }
+}
+
 private struct FixedGenerator: TextGenerator {
     var text: String
     func answer(_ request: ModelRequest) async throws -> String { text }

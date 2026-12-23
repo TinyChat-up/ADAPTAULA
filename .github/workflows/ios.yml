@@ -8,6 +8,10 @@ on:
   pull_request:
     paths: ["ios/**", ".github/workflows/ios.yml"]
 
+# El paquete LiteRT-LM trae archivos grandes que la app no usa.
+env:
+  GIT_LFS_SKIP_SMUDGE: "1"
+
 permissions:
   contents: read
 
@@ -31,11 +35,12 @@ jobs:
 
   pruebas:
     name: Pruebas (${{ matrix.grupo }})
+    # LiteRT-LM solo trae simulador para Apple Silicon.
     strategy:
       fail-fast: false
       matrix:
         grupo: [AdaptAulaTests, AdaptAulaUITests]
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

@@ -43,7 +43,7 @@ enum AdaptError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .needsAI: "Este cambio necesita la inteligencia artificial, y este iPhone no la tiene disponible."
+        case .needsAI: "Este cambio necesita la IA. Si tu iPhone la admite, puedes descargarla en la pantalla de inicio."
         case .emptyAnswer: "No ha salido un buen resultado. Prueba con otras palabras."
         case .nothingToChange: "No hay nada que cambiar aquí."
         case .noPictogramsFound: "No hay pictogramas para las palabras de esta ficha. Toca una parte y elígelos tú."

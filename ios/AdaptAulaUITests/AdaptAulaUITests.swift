@@ -67,4 +67,26 @@ final class AdaptAulaUITests: XCTestCase {
         sleep(3)
         shot(app, "8-compartir")
     }
+
+    /// La primera vez: explica la descarga, la hace y deja la app con la IA lista.
+    @MainActor
+    func testFirstLaunchDownloadsTheModel() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-uiTests", "-sinModelo", "-downloadOffered", "NO", "-AppleLanguages", "(es)", "-AppleLocale", "es_ES"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Descargar"].waitForExistence(timeout: 20))
+        shot(app, "0-descarga")
+        app.buttons["Ahora no"].tap()
+        let note = app.buttons["modelNote"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "0b-inicio-sin-ia")
+        note.tap()
+        app.buttons["Descargar"].tap()
+        XCTAssertTrue(app.buttons["Empezar"].waitForExistence(timeout: 10))
+        shot(app, "0c-lista")
+        app.buttons["Empezar"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+    }
 }

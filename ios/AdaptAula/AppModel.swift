@@ -42,15 +42,15 @@ final class AppModel {
         saved = store.load()
     }
 
-    static func launch() -> AppModel {
+    static func launch(download: ModelDownload) -> AppModel {
         #if DEBUG
-        // Las pruebas de pantalla usan un modelo fijo: el simulador no tiene Apple Intelligence.
+        // Las pruebas de pantalla usan un modelo fijo: Gemma no cabe en el simulador.
         if ProcessInfo.processInfo.arguments.contains("-uiTests") {
             let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-            return AppModel(store: SheetStore(folder: folder)) { ScriptedTextModel() }
+            return AppModel(store: SheetStore(folder: folder)) { download.status == .ready ? ScriptedTextModel() : nil }
         }
         #endif
-        return AppModel { AppleTextModel.status == .ready ? PromptedTextModel(generator: AppleTextModel()) : nil }
+        return AppModel { download.status == .ready ? PromptedTextModel(generator: GemmaTextModel.shared) : nil }
     }
 
     var engine: AdaptationEngine { AdaptationEngine(model: makeModel()) }
