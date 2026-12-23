@@ -26,14 +26,20 @@ object SheetGuard {
     // Escribir, explicar o pensar se pueden decir de otra forma. Rodear o unir, no.
     private val fixed = setOf("rodear", "unir", "completar", "subrayar", "tachar", "marcar", "ordenar", "copiar", "dibujar", "colorear", "recortar", "pegar")
 
-    /** El enunciado nuevo pide lo mismo: conserva las cifras, los huecos y la acción, y no se alarga contando la respuesta. */
+    /** El enunciado nuevo pide lo mismo: conserva las cifras, los huecos, la acción y algo del tema, y no se alarga contando la respuesta. */
     fun keepsTask(before: String, after: String): Boolean {
         if (numberWarning(before, after) != null) return false
         if ("__" in before && "__" !in after) return false
         val old = PictogramLibrary.matches(before).filter { it in fixed }
         if (!PictogramLibrary.matches(after).containsAll(old)) return false
+        // «Cita tres elementos necesarios» no es «Nombra tres cosas importantes».
+        val topic = stems(before)
+        if (topic.isNotEmpty() && stems(". $after").none { it in topic }) return false
         return after.length <= before.length * 2 + 40
     }
+
+    /** Principio de las palabras largas, sin la primera, que suele ser el verbo de la instrucción. */
+    private fun stems(text: String) = plain(text).split(Regex("\\s+")).drop(1).map { word -> word.filter { it.isLetter() } }.filter { it.length >= 5 }.map { it.take(5) }.toSet()
 
     /** El modelo a veces contesta con una negativa en lugar del texto. */
     fun isRefusal(text: String): Boolean {

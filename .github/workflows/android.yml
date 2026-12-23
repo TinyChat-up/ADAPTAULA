@@ -54,6 +54,8 @@ jobs:
           # avdmanager y emulator no guardan los móviles en la misma carpeta si no se les dice.
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
+          # En un repositorio privado la máquina tiene menos disco.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
           image="system-images;android-35;google_apis;x86_64"
           (yes || true) | sdkmanager --install "$image" emulator > /dev/null
           echo no | avdmanager create avd -n movil -k "$image" -d pixel_7 > /dev/null

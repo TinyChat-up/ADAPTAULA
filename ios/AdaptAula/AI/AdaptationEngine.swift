@@ -32,15 +32,16 @@ struct AdaptationEngine: Sendable {
             var block = Block(kind: .question, text: question.text, options: question.options, source: question.text,
                               answerLines: question.options.isEmpty ? 2 : 0)
             if let model {
-                do {
-                    let draft = try await model.question(question.text, format: .open, context: context, for: reader)
-                    // Si la IA cambia las cifras o la tarea, se queda el original.
-                    if SheetGuard.keepsTask(from: question.text, to: draft.text) {
+                // Si la IA cambia las cifras o la tarea dos veces, se queda el original.
+                block.needsReview = true
+                for _ in 1...2 where block.needsReview {
+                    do {
+                        let draft = try await model.question(question.text, format: .open, context: context, for: reader)
+                        guard SheetGuard.keepsTask(from: question.text, to: draft.text) else { continue }
                         block.text = draft.text
-                    } else {
-                        block.needsReview = true
-                    }
-                } catch is CancellationError { throw CancellationError() } catch { block.needsReview = true }
+                        block.needsReview = false
+                    } catch is CancellationError { throw CancellationError() } catch { continue }
+                }
             }
             blocks.append(block)
             done += 1

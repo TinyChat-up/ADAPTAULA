@@ -24,7 +24,7 @@ enum SheetGuard {
         return asks && !numbers(in: text).isEmpty
     }
 
-    /// El enunciado nuevo pide lo mismo: conserva las cifras, los huecos y la acción, y no se alarga contando la respuesta.
+    /// El enunciado nuevo pide lo mismo: conserva las cifras, los huecos, la acción y algo del tema, y no se alarga contando la respuesta.
     static func keepsTask(from before: String, to after: String) -> Bool {
         guard numberWarning(from: before, to: after) == nil else { return false }
         if before.contains("__"), !after.contains("__") { return false }
@@ -32,7 +32,17 @@ enum SheetGuard {
         let fixed: Set = ["rodear", "unir", "completar", "subrayar", "tachar", "marcar", "ordenar", "copiar", "dibujar", "colorear", "recortar", "pegar"]
         let old = fixed.intersection(PictogramLibrary.matches(in: before))
         guard old.isSubset(of: PictogramLibrary.matches(in: after)) else { return false }
+        // «Cita tres elementos necesarios» no es «Nombra tres cosas importantes».
+        let topic = stems(in: before)
+        if !topic.isEmpty, topic.isDisjoint(with: stems(in: ". " + after)) { return false }
         return after.count <= before.count * 2 + 40
+    }
+
+    /// Principio de las palabras largas, sin la primera, que suele ser el verbo de la instrucción.
+    private static func stems(in text: String) -> Set<String> {
+        let clean = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
+        let words = clean.split(whereSeparator: \.isWhitespace).dropFirst().map { $0.filter(\.isLetter) }
+        return Set(words.filter { $0.count >= 5 }.map { String($0.prefix(5)) })
     }
 
     /// El modelo a veces contesta con una negativa en lugar del texto.

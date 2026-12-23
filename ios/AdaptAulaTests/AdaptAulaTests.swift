@@ -282,6 +282,13 @@ final class PromptTests: XCTestCase {
         XCTAssertTrue(SheetGuard.keepsTask(from: "Une con flechas cada animal con su grupo.", to: "Conecta cada animal con su grupo."))
         XCTAssertFalse(SheetGuard.keepsTask(from: "Rodea los nombres propios.", to: "Identifica los nombres propios."))
         XCTAssertFalse(SheetGuard.keepsTask(from: "Hierve a ___ grados.", to: "¿Cuándo hierve?"))
+        // Respuestas reales de Gemma.
+        XCTAssertFalse(SheetGuard.keepsTask(from: "Cita tres elementos necesarios.", to: "Nombra tres cosas importantes."))
+        XCTAssertTrue(SheetGuard.keepsTask(from: "Cita tres elementos necesarios.", to: "Nombra tres cosas que son necesarias."))
+        XCTAssertFalse(SheetGuard.keepsTask(from: "Escribe una oración con un sustantivo común y otro propio.", to: "Escribe una frase con un nombre de cosa y un nombre de persona."))
+        XCTAssertTrue(SheetGuard.keepsTask(from: "Razona qué ocurriría si una planta no recibiera luz.", to: "¿Qué pasa si una planta no tiene luz?"))
+        XCTAssertTrue(SheetGuard.keepsTask(from: "Explica con tus palabras qué es la fotosíntesis.", to: "¿Qué es la fotosíntesis?"))
+        XCTAssertTrue(SheetGuard.keepsTask(from: "¿Cuántos son en total?", to: "¿Cuántos hay en total?"))
         XCTAssertFalse(SheetGuard.keepsTask(from: "Explica qué es.", to: String(repeating: "Es un proceso. ", count: 8)))
     }
 

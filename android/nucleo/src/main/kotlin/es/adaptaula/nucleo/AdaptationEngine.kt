@@ -27,10 +27,10 @@ class AdaptationEngine(private val model: TextModel?) {
         for (question in source.questions) {
             coroutineContext.ensureActive()
             val block = Block(BlockKind.QUESTION, question.text, question.options, source = question.text, answerLines = if (question.options.isEmpty()) 2 else 0)
-            // Si la IA cambia las cifras o la tarea, se queda el original.
-            blocks += if (model == null) block else attempt { model.question(question.text, QuestionFormat.OPEN, context, reader).text }
-                ?.takeIf { SheetGuard.keepsTask(question.text, it) }
-                ?.let { block.copy(text = it) } ?: block.copy(needsReview = true)
+            // Si la IA cambia las cifras o la tarea dos veces, se queda el original.
+            blocks += if (model == null) block else (1..2).firstNotNullOfOrNull {
+                attempt { model.question(question.text, QuestionFormat.OPEN, context, reader).text }?.takeIf { SheetGuard.keepsTask(question.text, it) }
+            }?.let { block.copy(text = it) } ?: block.copy(needsReview = true)
             progress(blocks.size / steps)
         }
 

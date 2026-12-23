@@ -258,6 +258,13 @@ class PromptTest {
         assertFalse(SheetGuard.keepsTask("Hierve a ___ grados.", "¿Cuándo hierve?"))
         assertFalse(SheetGuard.keepsTask("Explica qué es.", "Es un proceso. ".repeat(8)))
         assertTrue(SheetGuard.keepsTask("Une con flechas cada animal con su grupo.", "Conecta cada animal con su grupo."))
+        // Respuestas reales de Gemma.
+        assertFalse(SheetGuard.keepsTask("Cita tres elementos necesarios.", "Nombra tres cosas importantes."))
+        assertTrue(SheetGuard.keepsTask("Cita tres elementos necesarios.", "Nombra tres cosas que son necesarias."))
+        assertFalse(SheetGuard.keepsTask("Escribe una oración con un sustantivo común y otro propio.", "Escribe una frase con un nombre de cosa y un nombre de persona."))
+        assertTrue(SheetGuard.keepsTask("Razona qué ocurriría si una planta no recibiera luz.", "¿Qué pasa si una planta no tiene luz?"))
+        assertTrue(SheetGuard.keepsTask("Explica con tus palabras qué es la fotosíntesis.", "¿Qué es la fotosíntesis?"))
+        assertTrue(SheetGuard.keepsTask("¿Cuántos son en total?", "¿Cuántos hay en total?"))
     }
 
     @Test fun exampleNeverUsesThePupilsActivity() {
