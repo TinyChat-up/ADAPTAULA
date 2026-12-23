@@ -272,7 +272,10 @@ class PromptTest {
 
     /** Las dos apps tienen que pedir lo mismo a Gemma: cada frase de estas peticiones está también en la app de iPhone. */
     @Test fun promptsAreTheSameAsOnIPhone() {
-        fun long(path: String) = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(File(path).readText()).map { it.groupValues[1] }.filter { it.length > 40 }.toSet()
+        // Los datos que cambian se escriben distinto en Swift, \(dato), y en Kotlin, ${dato}.
+        val data = Regex("\\\\\\([^)]*\\)|\\$\\{[^}]*\\}|\\$\\w+")
+        fun long(path: String) = Regex("\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(File(path).readText()).map { it.groupValues[1] }
+            .map { it.replace(data, "…") }.filter { it.length > 40 && !it.startsWith("^") }.toSet()
         val kotlin = long("src/main/kotlin/es/adaptaula/nucleo/PromptedTextModel.kt")
         val swift = long("../../ios/AdaptAula/AI/PromptedTextModel.swift")
         assertTrue(kotlin.size > 12)

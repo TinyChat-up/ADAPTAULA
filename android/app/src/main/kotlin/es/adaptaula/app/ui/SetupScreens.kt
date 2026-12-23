@@ -89,9 +89,14 @@ fun OptionsScreen(app: AppModel) = Column(Modifier.fillMaxSize().safeDrawingPadd
         if (!app.hasAI) ModelNote(app.download, Modifier.padding(top = 8.dp)) else if (app.course > 0) Level(app)
         SectionTitle("¿Qué necesita?", Modifier.padding(top = 12.dp))
         Text("Elige uno o varios. No sale impreso en la ficha.", fontSize = 15.sp, color = Soft)
-        val cells: List<@Composable (Modifier) -> Unit> = Support.entries.map { support -> { modifier -> SupportCard(app, support, modifier) } } + { modifier -> PictogramsCard(app, modifier) }
-        cells.chunked(2).forEach { pair ->
-            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) { pair.forEach { it(Modifier.weight(1f).fillMaxHeight()) } }
+        // El último hueco de la rejilla es el de los pictogramas.
+        (Support.entries + null).chunked(2).forEach { pair ->
+            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
+                pair.forEach { support ->
+                    val modifier = Modifier.weight(1f).fillMaxHeight()
+                    if (support == null) PictogramsCard(app, modifier) else SupportCard(app, support, modifier)
+                }
+            }
         }
     }
     BottomArea { PrimaryButton("Adaptar ficha", app::adapt, enabled = app.supports.isNotEmpty() || app.drop > 0 || app.pictograms) }
