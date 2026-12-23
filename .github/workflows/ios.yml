@@ -80,3 +80,26 @@ jobs:
           name: capturas-${{ matrix.grupo }}
           path: ios/capturas
           if-no-files-found: ignore
+
+  # Descarga 2,6 GB y tarda. Solo se ejecuta si el mensaje del commit lleva [gemma].
+  gemma:
+    name: Gemma de verdad en simulador
+    if: contains(github.event.head_commit.message, '[gemma]')
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ios/paquetes
+          key: paquetes-${{ hashFiles('ios/AdaptAula.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+      - name: Adaptar una ficha con Gemma
+        working-directory: ios
+        env:
+          TEST_RUNNER_GEMMA: si
+        run: |
+          set -o pipefail
+          sysctl hw.memsize; df -h / | tail -1
+          DEVICE=$(xcrun simctl list devices available | grep -oE 'iPhone 17[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}' | head -1)
+          xcrun simctl boot "$DEVICE" || true
+          xcodebuild -project AdaptAula.xcodeproj -scheme AdaptAula -destination "id=$DEVICE" -derivedDataPath build -clonedSourcePackagesDirPath paquetes -only-testing:AdaptAulaTests/GemmaTests -parallel-testing-enabled NO test 2>&1 | grep -E "error:|GEMMA|Test Case.*(passed|failed|skipped)|Executed|TEST|crash|[Ll]ite[Rr][Tt]"

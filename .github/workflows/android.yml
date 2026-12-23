@@ -82,3 +82,43 @@ jobs:
               image.save(data, "JPEG", quality=60)
               print("CAPTURA", path.stem, base64.b64encode(data.getvalue()).decode())
           PY
+
+  # Descarga 2,6 GB y tarda. Solo se ejecuta si el mensaje del commit lleva [gemma].
+  gemma:
+    name: Gemma de verdad en emulador
+    if: contains(github.event.head_commit.message, '[gemma]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: ./gradlew --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Adaptar una ficha con Gemma
+        run: |
+          set -o pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo rm -rf /usr/share/dotnet /opt/ghc
+          export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-35;google_apis;x86_64"
+          (yes || true) | sdkmanager --install "$image" emulator > /dev/null
+          echo no | avdmanager create avd -n movil -k "$image" -d pixel_7 > /dev/null
+          sed -i '/^disk.dataPartition.size/d' "$ANDROID_AVD_HOME/movil.avd/config.ini"
+          echo 'disk.dataPartition.size=12G' >> "$ANDROID_AVD_HOME/movil.avd/config.ini"
+          emulator -avd movil -no-window -no-audio -no-boot-anim -no-snapshot -memory 8192 -cores 4 -gpu swiftshader_indirect > /tmp/emulador.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { cat /tmp/emulador.log; exit 1; }
+          adb shell 'df -h /data | tail -1; grep MemTotal /proc/meminfo'
+          adb logcat -G 16M
+          adb install -r app/build/outputs/apk/debug/app-debug.apk
+          adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -e gemma si -e class es.adaptaula.app.GemmaTest es.adaptaula.app.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/pruebas.txt
+          grep -q '^OK (' /tmp/pruebas.txt
+      - name: Lo que ha escrito Gemma
+        if: always()
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb logcat -d -v raw -s GEMMA:I || true
+          adb logcat -d | grep -iE "litert|es.adaptaula.*(FATAL|Error)|AndroidRuntime|lowmemorykiller" | tail -60 || true

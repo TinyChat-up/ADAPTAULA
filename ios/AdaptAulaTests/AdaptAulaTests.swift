@@ -412,6 +412,32 @@ final class DownloadTests: XCTestCase {
     }
 }
 
+/// La IA de verdad: la descarga (2,6 GB) y adapta una ficha con ella. Solo se ejecuta si se pide con `GEMMA=si`.
+@MainActor
+final class GemmaTests: XCTestCase {
+    func testDownloadsGemmaAndAdaptsASheet() async throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["GEMMA"] == "si")
+        executionTimeAllowance = 3600
+        let start = Date.now
+        let download = ModelDownload(model: .gemma, folder: ModelDownload.folder, isSupported: true, configuration: .default)
+        download.start()
+        while download.status == .downloading || download.status == .checking { try await Task.sleep(for: .seconds(1)) }
+        XCTAssertEqual(download.status, .ready)
+        print("GEMMA Descargada y comprobada en \(Int(-start.timeIntervalSinceNow)) s")
+
+        let engine = AdaptationEngine(model: PromptedTextModel(generator: GemmaTextModel(file: download.file)))
+        for (supports, drop) in [(Set([Support.adhd]), 0), (Set([Support.easyRead]), 2)] {
+            let began = Date.now
+            let sheet = try await engine.adapt(Sample.text, supports: supports, course: 4, drop: drop, pictograms: true)
+            print("GEMMA --- \(supports), \(drop) cursos menos, \(Int(-began.timeIntervalSinceNow)) s")
+            for block in sheet.blocks {
+                for line in block.text.split(separator: "\n") { print("GEMMA [\(block.kind)\(block.needsReview ? ", SIN IA" : "")] \(line)") }
+            }
+            XCTAssertFalse(sheet.blocks.allSatisfy(\.needsReview), "La IA no ha contestado")
+        }
+    }
+}
+
 private struct FixedGenerator: TextGenerator {
     var text: String
     func answer(_ request: ModelRequest) async throws -> String { text }
